@@ -17,27 +17,25 @@
     }
   </script>
 </head>
-<body class="bg-[#f5f7fa] text-[#1a1a1a] min-h-screen flex flex-col antialiased">
+<body class="bg-[#f4f8f8] text-[#1a1a1a] min-h-screen flex flex-col antialiased">
 
   <!-- ========================================================= -->
-  <!-- NAVBAR SUPERIOR (ESTILO BOOKING - AZUL #003580)           -->
+  <!-- NAVBAR SUPERIOR (PALETA TEAL #1C969A)                     -->
   <!-- ========================================================= -->
-  <header class="bg-[#003580] text-white sticky top-0 z-50 shadow-md">
+  <header class="bg-[#1C969A] text-white sticky top-0 z-50 shadow-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <!-- Linha 1: Logo, Moeda, Bandeira do Brasil, Ajuda (?) e Usuário -->
       <div class="flex items-center justify-between h-16">
         <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('stays')">
-          <span class="text-2xl font-extrabold tracking-tight text-white">Hospeda<span class="text-[#6cb2ff]">Sync</span></span>
+          <span class="text-2xl font-extrabold tracking-tight text-white">Hospeda<span class="text-[#FBC663]">Sync</span></span>
         </div>
 
         <div class="flex items-center gap-3 sm:gap-4">
-          <!-- Moeda BRL -->
-          <span class="text-xs font-bold text-white/95 tracking-wide px-2 py-1.5 rounded hover:bg-white/10 cursor-default" title="Moeda: Real Brasileiro">
+          <span class="text-xs font-bold text-white/95 tracking-wide px-2 py-1.5 rounded hover:bg-white/15 cursor-default" title="Moeda: Real Brasileiro">
             BRL
           </span>
 
-          <!-- Bandeira do Brasil Circular -->
-          <div class="w-7 h-7 rounded-full overflow-hidden border border-white/30 shadow-xs shrink-0 flex items-center justify-center" title="Idioma: Português (Brasil)">
+          <div class="w-7 h-7 rounded-full overflow-hidden border border-white/40 shadow-xs shrink-0 flex items-center justify-center" title="Idioma: Português (Brasil)">
             <svg viewBox="0 0 36 36" class="w-full h-full object-cover">
               <rect width="36" height="36" fill="#009c3b"/>
               <polygon points="18,5 32,18 18,31 4,18" fill="#ffdf00"/>
@@ -46,77 +44,94 @@
             </svg>
           </div>
 
-          <!-- Botão '?' Central de Ajuda -->
           <button onclick="openHelpModal()" title="Central de Ajuda e Dúvidas Frequentes"
                   class="w-7 h-7 rounded-full border-2 border-white text-white hover:bg-white/15 flex items-center justify-center font-bold text-sm transition shrink-0">
             ?
           </button>
 
-          <!-- Usuário Logado & Botão Sair -->
-          <div class="flex items-center gap-2.5 border-l border-[#1a4f9c] pl-3 sm:pl-4">
+          <div class="flex items-center gap-2.5 border-l border-[#147578] pl-3 sm:pl-4">
             <div class="text-right leading-tight hidden sm:block">
-              <span id="navUsername" class="text-xs font-semibold text-white block">admin</span>
-              <span id="navUserRole" class="text-[10px] text-blue-200 font-mono uppercase block">ADMIN</span>
+              <span id="navUsername" class="text-xs font-semibold text-white block">cliente</span>
+              <span id="navUserRole" class="text-[10px] text-[#FBC663] font-mono uppercase block">CLIENTE</span>
             </div>
-            <button onclick="logout()" class="bg-white text-[#003580] hover:bg-blue-50 font-semibold text-xs px-3.5 py-2 rounded transition shadow-sm">
+            <button onclick="logout()" class="bg-white text-[#147578] hover:bg-[#f0f9f9] font-semibold text-xs px-3.5 py-2 rounded transition shadow-sm">
               Sair
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Linha 2: Menu de Navegação em Pílulas (Estilo Booking) -->
+      <!-- Linha 2: Menu de Navegação em Pílulas -->
       <nav class="flex items-center gap-2 pb-3 overflow-x-auto">
         <button onclick="switchTab('stays')" id="nav-stays"
-                class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium bg-white/15 border border-white text-white transition whitespace-nowrap">
+                class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium bg-white/20 border border-white text-white transition whitespace-nowrap">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
           <span>Estadias & Comparação</span>
         </button>
 
         <button onclick="switchTab('bookings')" id="nav-bookings"
-                class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/90 hover:bg-white/10 border border-transparent transition whitespace-nowrap">
+                class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/95 hover:bg-white/15 border border-transparent transition whitespace-nowrap">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
           <span>Minhas Reservas</span>
-          <span id="booking-badge" class="bg-[#febb02] text-[#1a1a1a] font-bold text-[11px] px-1.5 py-0.2 rounded-full">0</span>
+          <span id="booking-badge" class="bg-[#FBC663] text-[#1a1a1a] font-bold text-[11px] px-1.5 py-0.2 rounded-full">0</span>
         </button>
 
         <button onclick="switchTab('local')" id="nav-local"
-                class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/90 hover:bg-white/10 border border-transparent transition whitespace-nowrap">
+                class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/95 hover:bg-white/15 border border-transparent transition whitespace-nowrap">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
           <span>Como Chegar & Arredores</span>
         </button>
 
         <button onclick="switchTab('monitor')" id="nav-monitor"
-                class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/90 hover:bg-white/10 border border-transparent transition whitespace-nowrap">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-          <span>Monitor Técnico & Compset</span>
+                class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/95 hover:bg-white/15 border border-transparent transition whitespace-nowrap">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <span>Alertas de Preço & Monitor</span>
+          <span id="alerts-badge" class="bg-[#FA8F8F] text-[#1a1a1a] font-bold text-[11px] px-1.5 py-0.2 rounded-full">0</span>
         </button>
       </nav>
     </div>
   </header>
 
+  <!-- BANNER GLOBAL DE ALERTA DE PREÇO ATINGIDO -->
+  <div id="price-drop-banner" class="hidden bg-[#FBC663] text-[#1a1a1a] border-b border-[#e5b04f] px-4 py-3 shadow-sm">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2.5">
+        <span class="bg-[#147578] text-white font-bold px-2 py-0.5 rounded uppercase text-[10px]">Alerta Atingido</span>
+        <span id="price-drop-text" class="font-semibold">A tarifa do hotel caiu para o valor desejado!</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="price-drop-book-btn" class="bg-[#147578] hover:bg-[#0f5b5e] text-white font-bold px-3 py-1.5 rounded transition">
+          Reservar Agora
+        </button>
+        <button onclick="document.getElementById('price-drop-banner').classList.add('hidden')" class="text-gray-700 hover:text-black font-bold px-2">
+          ×
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========================================================= -->
-  <!-- ABA 1: ESTADIAS & COMPARAÇÃO (LAYOUT BOOKING.COM)         -->
+  <!-- ABA 1: ESTADIAS & COMPARAÇÃO                              -->
   <!-- ========================================================= -->
   <div id="tab-stays" class="tab-section flex-1 flex flex-col">
     
-    <!-- Hero Banner Azul (#003580) -->
-    <section class="bg-[#003580] text-white pt-6 pb-16 px-4 sm:px-6 lg:px-8">
+    <!-- Hero Banner Teal (#1C969A) -->
+    <section class="bg-[#1C969A] text-white pt-6 pb-16 px-4 sm:px-6 lg:px-8">
       <div class="max-w-7xl mx-auto space-y-2">
         <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Encontre sua próxima estadia</h1>
-        <p class="text-base sm:text-lg text-blue-100 font-normal">
-          Compare tarifas coletadas em tempo real em qualquer destino do Brasil, reserve e explore os arredores.
+        <p class="text-base sm:text-lg text-[#e0f5f5] font-normal">
+          Compare tarifas coletadas em tempo real em qualquer destino do Brasil, crie alertas de preço e explore os arredores.
         </p>
       </div>
     </section>
 
-    <!-- Barra de Busca Flutuante com Borda Âmbar (#febb02) -->
+    <!-- Barra de Busca Flutuante com Borda Amarelo Dourado (#FBC663) -->
     <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-8 z-30">
-      <form onsubmit="handleSearch(event)" class="bg-[#febb02] p-1 rounded-lg shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-1">
+      <form onsubmit="handleSearch(event)" class="bg-[#FBC663] p-1.5 rounded-lg shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-1.5">
         
-        <!-- Campo 1: Região / Destino (Qualquer Cidade do Brasil) -->
+        <!-- Campo 1: Região / Destino -->
         <div class="lg:col-span-4 bg-white rounded-md flex items-center px-3.5 py-2.5">
-          <svg class="w-5 h-5 text-gray-500 mr-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <svg class="w-5 h-5 text-[#1C969A] mr-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           <div class="w-full">
             <label class="block text-[10px] font-semibold text-gray-500 uppercase">Para onde você vai? (Todo o Brasil)</label>
             <input type="text" id="search-region" list="brazil-cities" required value="Poços de Caldas, MG"
@@ -168,9 +183,9 @@
           </div>
         </div>
 
-        <!-- Campo 3: Hóspedes, Crianças, Quartos e Pets (Popover Interativo estilo Booking) -->
+        <!-- Campo 3: Hóspedes, Crianças, Quartos e Pets -->
         <div class="lg:col-span-3 bg-white rounded-md flex items-center px-3.5 py-2.5 relative">
-          <svg class="w-5 h-5 text-gray-500 mr-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          <svg class="w-5 h-5 text-[#1C969A] mr-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
           <div class="w-full cursor-pointer select-none" onclick="toggleOccupancyMenu(event)">
             <label class="block text-[10px] font-semibold text-gray-500 uppercase cursor-pointer">Ocupação & Acompanhantes</label>
             <div id="occupancy-summary" class="text-xs sm:text-sm font-medium text-gray-900 truncate">
@@ -178,92 +193,87 @@
             </div>
           </div>
 
-          <!-- Dropdown Popover -->
           <div id="occupancy-popover" onclick="event.stopPropagation()"
                class="hidden absolute left-0 right-0 sm:right-auto sm:w-80 top-full mt-2 bg-white border border-gray-200 rounded-xl shadow-2xl p-5 z-50 space-y-4">
             
-            <!-- Adultos -->
             <div class="flex items-center justify-between">
               <div>
                 <span class="text-sm font-semibold text-gray-900 block">Adultos</span>
                 <span class="text-[11px] text-gray-500">A partir de 18 anos</span>
               </div>
               <div class="flex items-center gap-3 border border-gray-300 rounded-md px-2 py-1">
-                <button type="button" onclick="changeOccupancy('adults', -1)" class="w-6 h-6 text-[#006ce4] font-bold hover:bg-blue-50 rounded">-</button>
+                <button type="button" onclick="changeOccupancy('adults', -1)" class="w-6 h-6 text-[#1C969A] font-bold hover:bg-[#e8f6f6] rounded">-</button>
                 <span id="occ-adults" class="text-sm font-bold text-gray-900 w-4 text-center">2</span>
-                <button type="button" onclick="changeOccupancy('adults', 1)" class="w-6 h-6 text-[#006ce4] font-bold hover:bg-blue-50 rounded">+</button>
+                <button type="button" onclick="changeOccupancy('adults', 1)" class="w-6 h-6 text-[#1C969A] font-bold hover:bg-[#e8f6f6] rounded">+</button>
               </div>
             </div>
 
-            <!-- Crianças -->
             <div class="flex items-center justify-between">
               <div>
                 <span class="text-sm font-semibold text-gray-900 block">Crianças</span>
                 <span class="text-[11px] text-gray-500">0 a 17 anos</span>
               </div>
               <div class="flex items-center gap-3 border border-gray-300 rounded-md px-2 py-1">
-                <button type="button" onclick="changeOccupancy('children', -1)" class="w-6 h-6 text-[#006ce4] font-bold hover:bg-blue-50 rounded">-</button>
+                <button type="button" onclick="changeOccupancy('children', -1)" class="w-6 h-6 text-[#1C969A] font-bold hover:bg-[#e8f6f6] rounded">-</button>
                 <span id="occ-children" class="text-sm font-bold text-gray-900 w-4 text-center">0</span>
-                <button type="button" onclick="changeOccupancy('children', 1)" class="w-6 h-6 text-[#006ce4] font-bold hover:bg-blue-50 rounded">+</button>
+                <button type="button" onclick="changeOccupancy('children', 1)" class="w-6 h-6 text-[#1C969A] font-bold hover:bg-[#e8f6f6] rounded">+</button>
               </div>
             </div>
 
-            <!-- Quartos -->
             <div class="flex items-center justify-between">
               <div>
                 <span class="text-sm font-semibold text-gray-900 block">Quartos</span>
                 <span class="text-[11px] text-gray-500">Unidades desejadas</span>
               </div>
               <div class="flex items-center gap-3 border border-gray-300 rounded-md px-2 py-1">
-                <button type="button" onclick="changeOccupancy('rooms', -1)" class="w-6 h-6 text-[#006ce4] font-bold hover:bg-blue-50 rounded">-</button>
+                <button type="button" onclick="changeOccupancy('rooms', -1)" class="w-6 h-6 text-[#1C969A] font-bold hover:bg-[#e8f6f6] rounded">-</button>
                 <span id="occ-rooms" class="text-sm font-bold text-gray-900 w-4 text-center">1</span>
-                <button type="button" onclick="changeOccupancy('rooms', 1)" class="w-6 h-6 text-[#006ce4] font-bold hover:bg-blue-50 rounded">+</button>
+                <button type="button" onclick="changeOccupancy('rooms', 1)" class="w-6 h-6 text-[#1C969A] font-bold hover:bg-[#e8f6f6] rounded">+</button>
               </div>
             </div>
 
-            <!-- Viajando com Pets -->
             <div class="pt-2 border-t border-gray-100 flex items-center justify-between">
               <span class="text-xs font-medium text-gray-700">Viajando com animais de estimação?</span>
-              <input type="checkbox" id="occ-pets" onchange="updateOccupancySummary()" class="w-4 h-4 rounded text-[#006ce4] cursor-pointer" />
+              <input type="checkbox" id="occ-pets" onchange="updateOccupancySummary()" class="w-4 h-4 rounded accent-[#1C969A] cursor-pointer" />
             </div>
 
             <button type="button" onclick="closeOccupancyMenu()"
-                    class="w-full border border-[#006ce4] text-[#006ce4] hover:bg-blue-50 font-semibold text-xs py-2 rounded-md transition">
+                    class="w-full border border-[#1C969A] text-[#147578] hover:bg-[#e8f6f6] font-semibold text-xs py-2 rounded-md transition">
               Concluído
             </button>
           </div>
         </div>
 
-        <!-- Botão Pesquisar (#006ce4) -->
+        <!-- Botão Pesquisar (#147578) -->
         <div class="lg:col-span-1">
-          <button type="submit" id="btn-search" class="w-full h-full bg-[#006ce4] hover:bg-[#0057b8] text-white font-bold text-sm py-3 px-4 rounded-md transition shadow-sm">
+          <button type="submit" id="btn-search" class="w-full h-full bg-[#147578] hover:bg-[#0f5b5e] text-white font-bold text-sm py-3 px-4 rounded-md transition shadow-sm">
             Pesquisar
           </button>
         </div>
       </form>
 
       <!-- Barra de Feedback do Scraping Distribuído -->
-      <div id="scraping-banner" class="hidden mt-3 bg-blue-50 border border-blue-200 text-[#003580] px-4 py-2.5 rounded-lg text-xs flex items-center justify-between">
+      <div id="scraping-banner" class="hidden mt-3 bg-[#e8f6f6] border border-[#1C969A]/30 text-[#147578] px-4 py-2.5 rounded-lg text-xs flex items-center justify-between">
         <div class="flex items-center gap-2.5 font-medium">
-          <span class="w-3.5 h-3.5 border-2 border-[#006ce4] border-t-transparent rounded-full animate-spin"></span>
+          <span class="w-3.5 h-3.5 border-2 border-[#1C969A] border-t-transparent rounded-full animate-spin"></span>
           <span id="scraping-msg">Disparando consulta distribuída para os workers da região...</span>
         </div>
-        <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-blue-200">Coleta em Tempo Real</span>
+        <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-[#1C969A]/25">Coleta em Tempo Real</span>
       </div>
     </div>
 
     <!-- Conteúdo Principal: Sidebar de Filtros + Lista de Hotéis -->
     <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
       
-      <!-- Sidebar Esquerda (Filtros) -->
+      <!-- Sidebar Esquerda -->
       <aside class="lg:col-span-3 space-y-4">
         <div class="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm">
-          <div class="bg-gradient-to-r from-[#003580] to-[#006ce4] p-4 text-white">
+          <div class="bg-gradient-to-r from-[#147578] to-[#1C969A] p-4 text-white">
             <h3 class="text-sm font-bold">Explorar no Mapa</h3>
-            <p class="text-xs text-blue-100 mt-0.5">Veja rotas e comércios próximos aos hotéis</p>
+            <p class="text-xs text-[#e0f5f5] mt-0.5">Veja rotas e comércios próximos aos hotéis</p>
           </div>
           <div class="p-3.5">
-            <button onclick="switchTab('local')" class="w-full bg-[#006ce4] hover:bg-[#0057b8] text-white text-xs font-semibold py-2 px-3 rounded transition">
+            <button onclick="switchTab('local')" class="w-full bg-[#1C969A] hover:bg-[#147578] text-white text-xs font-semibold py-2 px-3 rounded transition">
               Abrir Guia Local & Rotas
             </button>
           </div>
@@ -275,24 +285,24 @@
           <div>
             <label class="block text-xs font-semibold text-gray-700 mb-2">Buscar por nome do hotel</label>
             <input type="text" id="filter-hotel-name" oninput="renderHotels()" placeholder="Ex: Palace, Resort..."
-                   class="w-full border border-gray-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:border-[#006ce4]" />
+                   class="w-full border border-gray-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:border-[#1C969A]" />
           </div>
 
           <div class="space-y-2">
             <span class="block text-xs font-semibold text-gray-700">Comodidades</span>
             <label class="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
-              <input type="checkbox" id="filter-breakfast" onchange="renderHotels()" class="rounded text-[#006ce4]" />
+              <input type="checkbox" id="filter-breakfast" onchange="renderHotels()" class="rounded accent-[#8EC657]" />
               <span>Café da manhã incluso</span>
             </label>
             <label class="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
-              <input type="checkbox" id="filter-cancel" onchange="renderHotels()" class="rounded text-[#006ce4]" />
+              <input type="checkbox" id="filter-cancel" onchange="renderHotels()" class="rounded accent-[#8EC657]" />
               <span>Cancelamento grátis</span>
             </label>
           </div>
         </div>
       </aside>
 
-      <!-- Lista de Resultados (Coluna Direita) -->
+      <!-- Lista de Resultados -->
       <section class="lg:col-span-9 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -303,7 +313,7 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <select id="sort-select" onchange="renderHotels()" class="bg-white border border-gray-300 rounded-full px-4 py-1.5 text-xs font-medium text-gray-700 focus:outline-none focus:border-[#006ce4]">
+            <select id="sort-select" onchange="renderHotels()" class="bg-white border border-gray-300 rounded-full px-4 py-1.5 text-xs font-medium text-gray-700 focus:outline-none focus:border-[#1C969A]">
               <option value="recommended">Ordenar por: Nossos destaques</option>
               <option value="price-asc">Preço (mais baixo primeiro)</option>
               <option value="price-desc">Preço (mais alto primeiro)</option>
@@ -328,7 +338,7 @@
         <h1 class="text-2xl font-bold text-gray-900">Minhas Reservas</h1>
         <p class="text-xs text-gray-500 mt-1">Acompanhe suas hospedagens confirmadas diretamente pelo HospedaSync.</p>
       </div>
-      <button onclick="switchTab('stays')" class="bg-[#006ce4] hover:bg-[#0057b8] text-white font-semibold px-4 py-2 rounded text-xs transition">
+      <button onclick="switchTab('stays')" class="bg-[#1C969A] hover:bg-[#147578] text-white font-semibold px-4 py-2 rounded text-xs transition">
         + Buscar Nova Hospedagem
       </button>
     </div>
@@ -350,42 +360,42 @@
         </div>
         <div class="w-full md:w-80">
           <label class="block text-xs font-semibold text-gray-700 mb-1">Selecione o Hotel:</label>
-          <select id="local-hotel-select" onchange="updateLocalGuide()" class="w-full border border-gray-300 rounded-md px-3 py-2 text-xs font-medium text-gray-900 focus:outline-none focus:border-[#006ce4]">
+          <select id="local-hotel-select" onchange="updateLocalGuide()" class="w-full border border-gray-300 rounded-md px-3 py-2 text-xs font-medium text-gray-900 focus:outline-none focus:border-[#1C969A]">
           </select>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-5 bg-[#f5f7fa] border border-gray-200 rounded-lg p-5 flex flex-col justify-between space-y-5">
+        <div class="lg:col-span-5 bg-[#f4f8f8] border border-gray-200 rounded-lg p-5 flex flex-col justify-between space-y-5">
           <div class="space-y-3">
-            <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#003580] text-white">Rota & Navegação</span>
+            <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#147578] text-white">Rota & Navegação</span>
             <h2 id="route-hotel-name" class="text-lg font-bold text-gray-900">Palace Hotel Poços de Caldas</h2>
             <p id="route-hotel-address" class="text-xs text-gray-600">Praça Pedro Sanches, s/n - Centro</p>
 
             <div class="pt-2">
               <label class="block text-xs font-semibold text-gray-700 mb-1">Ponto de Partida (Opcional):</label>
               <input type="text" id="route-origin" oninput="updateLocalGuide()" placeholder="Ex: Rodoviária, Aeroporto ou sua rua..."
-                     class="w-full bg-white border border-gray-300 rounded px-3 py-2 text-xs focus:outline-none focus:border-[#006ce4]" />
+                     class="w-full bg-white border border-gray-300 rounded px-3 py-2 text-xs focus:outline-none focus:border-[#1C969A]" />
             </div>
 
             <div class="grid grid-cols-3 gap-2 pt-2 text-center">
               <div class="bg-white border border-gray-200 rounded p-2.5">
                 <span class="text-[11px] text-gray-500 block">Carro</span>
-                <span id="time-car" class="text-sm font-bold text-[#003580]">5 min</span>
+                <span id="time-car" class="text-sm font-bold text-[#147578]">5 min</span>
               </div>
               <div class="bg-white border border-gray-200 rounded p-2.5">
                 <span class="text-[11px] text-gray-500 block">Ônibus</span>
-                <span id="time-bus" class="text-sm font-bold text-[#003580]">12 min</span>
+                <span id="time-bus" class="text-sm font-bold text-[#147578]">12 min</span>
               </div>
               <div class="bg-white border border-gray-200 rounded p-2.5">
                 <span class="text-[11px] text-gray-500 block">A pé</span>
-                <span id="time-walk" class="text-sm font-bold text-[#003580]">15 min</span>
+                <span id="time-walk" class="text-sm font-bold text-[#147578]">15 min</span>
               </div>
             </div>
           </div>
 
           <a id="maps-dir-link" href="#" target="_blank" rel="noopener noreferrer"
-             class="w-full bg-[#006ce4] hover:bg-[#0057b8] text-white font-bold text-xs py-3 px-4 rounded text-center transition shadow-sm">
+             class="w-full bg-[#1C969A] hover:bg-[#147578] text-white font-bold text-xs py-3 px-4 rounded text-center transition shadow-sm">
             Traçar Rota no Google Maps ↗
           </a>
         </div>
@@ -394,7 +404,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-base font-bold text-gray-900">O que há nos arredores</h3>
             <div class="flex gap-1.5">
-              <button onclick="setPoiFilter('all', this)" class="poi-btn px-3 py-1 rounded-full text-xs font-semibold bg-[#003580] text-white">Todos</button>
+              <button onclick="setPoiFilter('all', this)" class="poi-btn px-3 py-1 rounded-full text-xs font-semibold bg-[#147578] text-white">Todos</button>
               <button onclick="setPoiFilter('Restaurante', this)" class="poi-btn px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200">Restaurantes</button>
               <button onclick="setPoiFilter('Farmácia', this)" class="poi-btn px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200">Farmácias</button>
               <button onclick="setPoiFilter('Turismo', this)" class="poi-btn px-3 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200">Turismo</button>
@@ -410,54 +420,136 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- ABA 4: MONITOR TÉCNICO & COMPSET                          -->
+  <!-- ABA 4: ALERTAS DE PREÇO DO CLIENTE & MONITOR TÉCNICO      -->
   <!-- ========================================================= -->
   <div id="tab-monitor" class="tab-section hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    
+    <!-- Cabeçalho com Botão de Varredura em Tempo Real -->
     <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-gray-900">Monitoramento Técnico do Cluster & Service Discovery</h1>
-        <p class="text-xs text-gray-500 mt-0.5">Visão da arquitetura distribuída: nós ativos (`/registry/nodes`), latência e histórico de scraping.</p>
+        <h1 class="text-xl font-bold text-gray-900">Monitoramento de Tarifas & Alertas de Preço</h1>
+        <p class="text-xs text-gray-500 mt-0.5">Defina o preço que você deseja pagar em um hotel específico e seja avisado assim que nossos workers detectarem a queda.</p>
       </div>
-      <button onclick="fetchClusterNodes()" class="bg-[#003580] hover:bg-[#00224f] text-white text-xs font-semibold px-4 py-2 rounded transition">
-        Atualizar Nós
-      </button>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white border border-gray-200 p-5 rounded-lg shadow-sm">
-        <span class="text-xs font-semibold text-gray-500">Workers Ativos</span>
-        <div id="kpi-workers" class="text-2xl font-extrabold text-[#003580] mt-1">3</div>
-        <span class="text-[11px] text-emerald-600 font-medium">Heartbeat TTL 15s</span>
-      </div>
-      <div class="bg-white border border-gray-200 p-5 rounded-lg shadow-sm">
-        <span class="text-xs font-semibold text-gray-500">Total de Coletas</span>
-        <div id="kpi-jobs" class="text-2xl font-extrabold text-gray-900 mt-1">0</div>
-        <span class="text-[11px] text-gray-400">Requisições distribuídas</span>
-      </div>
-      <div class="bg-white border border-gray-200 p-5 rounded-lg shadow-sm">
-        <span class="text-xs font-semibold text-gray-500">Menor Tarifa Mapeada</span>
-        <div id="kpi-best-rate" class="text-2xl font-extrabold text-emerald-600 mt-1">R$ 249,90</div>
-        <span class="text-[11px] text-gray-400">Oportunidade mínima</span>
-      </div>
-      <div class="bg-white border border-gray-200 p-5 rounded-lg shadow-sm">
-        <span class="text-xs font-semibold text-gray-500">Exclusão Mútua</span>
-        <div class="text-2xl font-extrabold text-[#006ce4] mt-1">Redis Lock</div>
-        <span class="text-[11px] text-gray-400">Controle de concorrência</span>
+      <div class="flex items-center gap-2">
+        <button onclick="simulateWorkerPriceCheck()" class="bg-[#FBC663] hover:bg-[#f2b84b] text-[#1a1a1a] text-xs font-bold px-4 py-2 rounded transition shadow-xs">
+          Verificar Tarifas Agora (Workers)
+        </button>
       </div>
     </div>
 
+    <!-- ======================================================= -->
+    <!-- SEÇÃO PRINCIPAL DO CLIENTE: CRIAR & GERENCIAR ALERTAS   -->
+    <!-- ======================================================= -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div class="lg:col-span-5 bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-3">
-        <h3 class="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">Nós Registrados (/registry/nodes)</h3>
-        <div id="nodes-list" class="space-y-2.5">
-          <!-- Preenchido via JS -->
+      
+      <!-- Formulário: Criar Novo Alerta de Preço -->
+      <div class="lg:col-span-5 bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+          <h3 class="text-sm font-bold text-[#147578]">Criar Alerta de Preço Alvo</h3>
+          <span class="text-[10px] font-bold bg-[#8EC657]/30 text-[#1a1a1a] px-2 py-0.5 rounded">Aviso Automático</span>
+        </div>
+
+        <form onsubmit="createPriceAlert(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Hotel Monitorado</label>
+            <select id="alert-hotel-select" onchange="updateAlertCurrentPriceHint()" required
+                    class="w-full border border-gray-300 rounded-md px-3 py-2 text-xs font-medium text-gray-900 focus:outline-none focus:border-[#1C969A]">
+            </select>
+            <span id="alert-current-price-hint" class="text-[11px] text-gray-500 block mt-1">
+              Tarifa atual: R$ 430,00 / noite
+            </span>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Avise-me quando a diária chegar em (R$):</label>
+            <input type="number" id="alert-target-price" step="0.01" min="50" required placeholder="Ex: 350.00"
+                   class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm font-semibold text-gray-900 focus:outline-none focus:border-[#1C969A]" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">E-mail ou WhatsApp para Notificação</label>
+            <input type="text" id="alert-contact" required placeholder="rafael@exemplo.com ou (35) 99999-9999"
+                   class="w-full border border-gray-300 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-[#1C969A]" />
+          </div>
+
+          <button type="submit" class="w-full bg-[#1C969A] hover:bg-[#147578] text-white font-bold text-xs py-2.5 px-4 rounded transition shadow-sm">
+            + Ativar Monitoramento de Preço
+          </button>
+        </form>
+      </div>
+
+      <!-- Lista de Alertas Ativos do Cliente -->
+      <div class="lg:col-span-7 bg-white border border-gray-200 rounded-lg p-5 shadow-sm flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+            <h3 class="text-sm font-bold text-gray-900">Meus Alertas Ativos</h3>
+            <span id="alerts-count-label" class="text-xs text-gray-500">0 alertas configurados</span>
+          </div>
+
+          <div id="price-alerts-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
+        <div class="bg-[#f4f8f8] border border-gray-200 rounded p-3 text-[11px] text-gray-600 flex items-center justify-between">
+          <span>Os workers distribuídos verificam a cada nova coleta se o preço atingiu sua meta.</span>
+          <span class="font-mono text-[#147578] font-semibold">TTL 15s</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gráfico de Flutuação de Tarifas -->
+    <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm">
+      <div class="flex items-center justify-between border-b border-gray-100 pb-2 mb-3">
+        <h3 class="text-sm font-bold text-gray-900">Flutuação de Tarifas Coletadas por Destino</h3>
+        <span class="text-[11px] text-gray-400">Histórico consolidado</span>
+      </div>
+      <div class="h-60 w-full">
+        <canvas id="rateChart"></canvas>
+      </div>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- PAINEL TÉCNICO DO CLUSTER (VISÍVEL PARA ADMIN)          -->
+    <!-- ======================================================= -->
+    <div id="admin-cluster-section" class="space-y-4 pt-2 border-t border-gray-200">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wide">Infraestrutura Distribuída (Visão Técnica)</h2>
+          <p class="text-xs text-gray-500">Service Discovery (`/registry/nodes`) e sincronização via Redis Lock.</p>
+        </div>
+        <button onclick="fetchClusterNodes()" class="bg-[#147578] hover:bg-[#0f5b5e] text-white text-xs font-semibold px-3.5 py-1.5 rounded transition">
+          Atualizar Nós
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
+          <span class="text-xs font-semibold text-gray-500">Workers Ativos</span>
+          <div id="kpi-workers" class="text-2xl font-extrabold text-[#147578] mt-1">3</div>
+          <span class="text-[11px] text-[#558c22] font-medium">Heartbeat TTL 15s</span>
+        </div>
+        <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
+          <span class="text-xs font-semibold text-gray-500">Total de Coletas</span>
+          <div id="kpi-jobs" class="text-2xl font-extrabold text-gray-900 mt-1">0</div>
+          <span class="text-[11px] text-gray-400">Requisições distribuídas</span>
+        </div>
+        <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
+          <span class="text-xs font-semibold text-gray-500">Menor Tarifa Mapeada</span>
+          <div id="kpi-best-rate" class="text-2xl font-extrabold text-[#558c22] mt-1">R$ 249,90</div>
+          <span class="text-[11px] text-gray-400">Oportunidade mínima</span>
+        </div>
+        <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
+          <span class="text-xs font-semibold text-gray-500">Exclusão Mútua</span>
+          <div class="text-2xl font-extrabold text-[#1C969A] mt-1">Redis Lock</div>
+          <span class="text-[11px] text-gray-400">Controle de concorrência</span>
         </div>
       </div>
 
-      <div class="lg:col-span-7 bg-white border border-gray-200 rounded-lg p-5 shadow-sm">
-        <h3 class="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2 mb-3">Flutuação de Tarifas Coletadas</h3>
-        <div class="h-56">
-          <canvas id="rateChart"></canvas>
+      <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-3">
+        <h3 class="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">Nós Registrados (/registry/nodes)</h3>
+        <div id="nodes-list" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <!-- Preenchido via JS -->
         </div>
       </div>
     </div>
@@ -469,19 +561,19 @@
   <div id="booking-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-gray-200 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-gray-200 pb-3">
-        <h3 class="text-lg font-bold text-[#003580]">Confirmar Reserva</h3>
+        <h3 class="text-lg font-bold text-[#147578]">Confirmar Reserva</h3>
         <button onclick="closeBookingModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
       </div>
 
       <form onsubmit="submitBooking(event)" class="space-y-3.5">
-        <div class="bg-blue-50/70 border border-blue-100 rounded-lg p-3.5 space-y-1">
-          <span id="modal-region" class="text-[11px] font-semibold text-[#006ce4] uppercase">Poços de Caldas, MG</span>
+        <div class="bg-[#e8f6f6] border border-[#1C969A]/30 rounded-lg p-3.5 space-y-1">
+          <span id="modal-region" class="text-[11px] font-semibold text-[#147578] uppercase">Poços de Caldas, MG</span>
           <h4 id="modal-hotel-name" class="text-base font-bold text-gray-900">Palace Hotel</h4>
           <div class="text-xs text-gray-600 flex justify-between pt-1">
             <span id="modal-dates">Check-in até Check-out</span>
             <span id="modal-nightly" class="font-bold text-gray-900">R$ 430,00 / noite</span>
           </div>
-          <div id="modal-occupancy-tag" class="text-[11px] font-medium text-[#003580] pt-0.5">
+          <div id="modal-occupancy-tag" class="text-[11px] font-medium text-[#147578] pt-0.5">
             2 adultos · 0 crianças · 1 quarto
           </div>
         </div>
@@ -489,16 +581,15 @@
         <div>
           <label class="block text-xs font-semibold text-gray-700 mb-1">Hóspede Titular (Responsável)</label>
           <input type="text" id="booking-guest-name" required placeholder="Ex: Rafael Monteiro"
-                 class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#006ce4]" />
+                 class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1C969A]" />
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-gray-700 mb-1">E-mail para Confirmação</label>
           <input type="email" id="booking-guest-email" required placeholder="rafael@exemplo.com"
-                 class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#006ce4]" />
+                 class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1C969A]" />
         </div>
 
-        <!-- Campos Dinâmicos dos Acompanhantes -->
         <div id="companions-wrapper" class="hidden space-y-2 pt-1">
           <div class="flex items-center justify-between">
             <label class="block text-xs font-semibold text-gray-700">Acompanhantes da Reserva:</label>
@@ -507,19 +598,19 @@
           <div id="companions-inputs" class="space-y-2 max-h-36 overflow-y-auto pr-1"></div>
         </div>
 
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3.5 flex items-center justify-between">
+        <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 flex items-center justify-between">
           <div>
             <span class="text-xs text-gray-600 block">Total (<span id="modal-nights">2</span> diárias · <span id="modal-rooms-count">1</span> quarto):</span>
             <span class="text-[10px] text-gray-400">Impostos e taxas inclusos</span>
           </div>
-          <span id="modal-total" class="text-xl font-extrabold text-[#003580]">R$ 860,00</span>
+          <span id="modal-total" class="text-xl font-extrabold text-[#147578]">R$ 860,00</span>
         </div>
 
         <div class="flex gap-3 pt-1">
           <button type="button" onclick="closeBookingModal()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 rounded text-xs transition">
             Cancelar
           </button>
-          <button type="submit" class="flex-1 bg-[#006ce4] hover:bg-[#0057b8] text-white font-bold py-2.5 rounded text-xs transition shadow">
+          <button type="submit" class="flex-1 bg-[#1C969A] hover:bg-[#147578] text-white font-bold py-2.5 rounded text-xs transition shadow">
             Confirmar Reserva
           </button>
         </div>
@@ -534,41 +625,34 @@
     <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-5 border border-gray-200">
       <div class="flex items-center justify-between border-b border-gray-200 pb-3">
         <div class="flex items-center gap-2.5">
-          <span class="w-7 h-7 rounded-full bg-[#003580] text-white font-bold text-sm flex items-center justify-center">?</span>
-          <h3 class="text-lg font-bold text-[#003580]">Central de Ajuda HospedaSync</h3>
+          <span class="w-7 h-7 rounded-full bg-[#1C969A] text-white font-bold text-sm flex items-center justify-center">?</span>
+          <h3 class="text-lg font-bold text-[#147578]">Central de Ajuda HospedaSync</h3>
         </div>
         <button onclick="closeHelpModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
       </div>
 
       <div class="space-y-3 max-h-80 overflow-y-auto pr-1 text-xs">
-        <div class="bg-[#f5f7fa] border border-gray-200 rounded-lg p-3.5 space-y-1">
-          <h4 class="font-bold text-gray-900 text-sm">Como funciona a comparação de tarifas?</h4>
+        <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1">
+          <h4 class="font-bold text-gray-900 text-sm">Como funciona o Alerta de Preço?</h4>
           <p class="text-gray-600 leading-relaxed">
-            Ao pesquisar qualquer destino do Brasil, nossos coletores distribuídos consultam as principais plataformas em tempo real para exibir a menor diária disponível sem taxas ocultas.
+            Na aba <strong>Alertas de Preço & Monitor</strong> (ou clicando no sino <strong>Criar Alerta</strong> direto no card do hotel), você informa o valor máximo que deseja pagar. Assim que nossos coletores identificarem uma tarifa igual ou menor, enviamos um aviso imediato.
           </p>
         </div>
 
-        <div class="bg-[#f5f7fa] border border-gray-200 rounded-lg p-3.5 space-y-1">
+        <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1">
           <h4 class="font-bold text-gray-900 text-sm">Como adicionar acompanhantes na minha reserva?</h4>
           <p class="text-gray-600 leading-relaxed">
             Clique no campo <strong>Ocupação & Acompanhantes</strong> na barra de pesquisa para ajustar a quantidade de adultos, crianças, quartos ou pets. Ao clicar em <strong>Reservar agora</strong>, você poderá informar o nome de cada acompanhante.
           </p>
         </div>
 
-        <div class="bg-[#f5f7fa] border border-gray-200 rounded-lg p-3.5 space-y-1">
-          <h4 class="font-bold text-gray-900 text-sm">Posso cancelar ou alterar minha reserva?</h4>
-          <p class="text-gray-600 leading-relaxed">
-            Sim! Acomodações identificadas com o selo <strong class="text-[#008009]">✓ Cancelamento grátis</strong> podem ser canceladas diretamente na aba <strong>Minhas Reservas</strong> sem custo adicional.
-          </p>
-        </div>
-
-        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3.5 space-y-2">
-          <h4 class="font-bold text-[#003580] text-sm">Ainda tem alguma dúvida?</h4>
+        <div class="bg-[#fef8eb] border border-[#FBC663] rounded-lg p-3.5 space-y-2">
+          <h4 class="font-bold text-[#147578] text-sm">Ainda tem alguma dúvida?</h4>
           <p class="text-gray-600">Envie sua pergunta para nossa equipe de atendimento:</p>
           <div class="flex gap-2">
             <input type="text" id="help-question-input" placeholder="Digite sua dúvida aqui..."
-                   class="flex-1 bg-white border border-gray-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:border-[#006ce4]" />
-            <button onclick="sendHelpQuestion()" class="bg-[#006ce4] hover:bg-[#0057b8] text-white font-semibold px-3.5 py-1.5 rounded transition">
+                   class="flex-1 bg-white border border-gray-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:border-[#1C969A]" />
+            <button onclick="sendHelpQuestion()" class="bg-[#1C969A] hover:bg-[#147578] text-white font-semibold px-3.5 py-1.5 rounded transition">
               Enviar
             </button>
           </div>
@@ -576,7 +660,7 @@
       </div>
 
       <div class="flex justify-end pt-1 border-t border-gray-100">
-        <button onclick="closeHelpModal()" class="bg-[#003580] hover:bg-[#00224f] text-white font-semibold px-5 py-2 rounded text-xs transition">
+        <button onclick="closeHelpModal()" class="bg-[#147578] hover:bg-[#0f5b5e] text-white font-semibold px-5 py-2 rounded text-xs transition">
           Entendi
         </button>
       </div>
@@ -584,19 +668,19 @@
   </div>
 
   <!-- FOOTER -->
-  <footer class="bg-[#003580] text-blue-100 py-5 text-center text-xs mt-auto">
+  <footer class="bg-[#147578] text-[#e0f5f5] py-5 text-center text-xs mt-auto">
     HospedaSync © 2026 — Plataforma Distribuída de Comparação e Reservas Hoteleiras
   </footer>
 
   <!-- TOAST -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-[#003580] text-white px-4 py-3 rounded-lg shadow-xl text-xs font-medium flex items-center gap-2">
-    <span class="w-2 h-2 rounded-full bg-[#febb02]"></span>
-    <span id="toast-text">Reserva realizada!</span>
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-[#147578] text-white px-4 py-3 rounded-lg shadow-xl text-xs font-medium flex items-center gap-2">
+    <span class="w-2.5 h-2.5 rounded-full bg-[#FBC663]"></span>
+    <span id="toast-text">Ação concluída!</span>
   </div>
 
   <script>
     // =========================================================
-    // DADOS DAS REGIÕES, HOTÉIS, ROTAS E COMÉRCIOS PRÓXIMOS
+    // DADOS DAS REGIÕES, HOTÉIS, FOTOS, ROTAS E COMÉRCIOS
     // =========================================================
     const HOTELS_BY_REGION = {
       "Poços de Caldas, MG": [
@@ -614,7 +698,9 @@
           freeCancel: true,
           worker: "worker-01",
           badge: "Oferta Especial",
-          gradient: "from-[#003580] to-[#006ce4]",
+          badgeBg: "bg-[#FA8F8F] text-[#1a1a1a]",
+          gradient: "from-[#147578] to-[#1C969A]",
+          image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
           times: { car: "5 min", bus: "12 min", walk: "15 min" },
           pois: [
             { name: "Thermas Antônio Carlos", category: "Turismo", dist: "120m" },
@@ -637,7 +723,9 @@
           freeCancel: true,
           worker: "worker-02",
           badge: "Melhor Custo-Benefício",
-          gradient: "from-[#004b93] to-[#1e88e5]",
+          badgeBg: "bg-[#8EC657] text-[#1a1a1a]",
+          gradient: "from-[#1C969A] to-[#2eb3b8]",
+          image: "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=80",
           times: { car: "7 min", bus: "14 min", walk: "18 min" },
           pois: [
             { name: "Parque José Affonso Junqueira", category: "Turismo", dist: "250m" },
@@ -660,7 +748,9 @@
           freeCancel: true,
           worker: "worker-03",
           badge: "Tarifa Econômica",
-          gradient: "from-[#0d47a1] to-[#42a5f5]",
+          badgeBg: "bg-[#FBC663] text-[#1a1a1a]",
+          gradient: "from-[#0f5b5e] to-[#1C969A]",
+          image: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=800&q=80",
           times: { car: "6 min", bus: "10 min", walk: "12 min" },
           pois: [
             { name: "Teleférico Serra São Domingos", category: "Turismo", dist: "500m" },
@@ -685,7 +775,9 @@
           freeCancel: true,
           worker: "worker-01",
           badge: "Vista para a Serra",
-          gradient: "from-[#003580] to-[#0277bd]",
+          badgeBg: "bg-[#8EC657] text-[#1a1a1a]",
+          gradient: "from-[#147578] to-[#1C969A]",
+          image: "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=800&q=80",
           times: { car: "4 min", bus: "10 min", walk: "8 min" },
           pois: [
             { name: "Casa da Pirâmide", category: "Turismo", dist: "350m" },
@@ -710,7 +802,9 @@
           freeCancel: true,
           worker: "worker-02",
           badge: "Localização Privilegiada",
-          gradient: "from-[#003580] to-[#006ce4]",
+          badgeBg: "bg-[#FBC663] text-[#1a1a1a]",
+          gradient: "from-[#147578] to-[#1C969A]",
+          image: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=800&q=80",
           times: { car: "15 min", bus: "20 min", walk: "5 min" },
           pois: [
             { name: "MASP - Museu de Arte", category: "Turismo", dist: "650m" },
@@ -735,7 +829,9 @@
           freeCancel: false,
           worker: "worker-03",
           badge: "Frente Praia",
-          gradient: "from-[#003580] to-[#00838f]",
+          badgeBg: "bg-[#FA8F8F] text-[#1a1a1a]",
+          gradient: "from-[#147578] to-[#1C969A]",
+          image: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=800&q=80",
           times: { car: "18 min", bus: "25 min", walk: "3 min" },
           pois: [
             { name: "Praia de Copacabana", category: "Turismo", dist: "50m" },
@@ -760,7 +856,9 @@
           freeCancel: true,
           worker: "worker-01",
           badge: "Café Colonial Incluso",
-          gradient: "from-[#003580] to-[#1565c0]",
+          badgeBg: "bg-[#8EC657] text-[#1a1a1a]",
+          gradient: "from-[#147578] to-[#1C969A]",
+          image: "https://images.unsplash.com/photo-1518733057094-95b53143d2a7?auto=format&fit=crop&w=800&q=80",
           times: { car: "4 min", bus: "10 min", walk: "8 min" },
           pois: [
             { name: "Rua Coberta", category: "Turismo", dist: "350m" },
@@ -785,7 +883,9 @@
           freeCancel: true,
           worker: "worker-02",
           badge: "Transfer Disponível",
-          gradient: "from-[#003580] to-[#00695c]",
+          badgeBg: "bg-[#FBC663] text-[#1a1a1a]",
+          gradient: "from-[#147578] to-[#1C969A]",
+          image: "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=800&q=80",
           times: { car: "14 min", bus: "22 min", walk: "30 min" },
           pois: [
             { name: "Rafain Churrascaria Show", category: "Restaurante", dist: "600m" },
@@ -801,16 +901,24 @@
     let selectedHotelModal = null;
     let activePoiFilter = "all";
     let jobsExecutedCount = 0;
+    let rateChartInstance = null;
     let occupancy = { adults: 2, children: 0, rooms: 1, pets: false };
     let bookings = JSON.parse(localStorage.getItem("hospedasync_bookings") || "[]");
+    let priceAlerts = JSON.parse(localStorage.getItem("hospedasync_alerts") || "[]");
 
     // =========================================================
     // INICIALIZAÇÃO
     // =========================================================
     window.addEventListener("DOMContentLoaded", () => {
-      const user = JSON.parse(localStorage.getItem("hospeda_user") || '{"username":"admin","role":"ADMIN"}');
+      const user = JSON.parse(localStorage.getItem("hospeda_user") || '{"username":"cliente","role":"CLIENTE"}');
       document.getElementById("navUsername").innerText = user.username;
       document.getElementById("navUserRole").innerText = user.role;
+
+      // Oculta painel de infraestrutura se o perfil não for ADMIN
+      if (user.role !== "ADMIN") {
+        const adminSection = document.getElementById("admin-cluster-section");
+        if (adminSection) adminSection.classList.add("hidden");
+      }
 
       const today = new Date();
       const d1 = new Date(today); d1.setDate(today.getDate() + 3);
@@ -820,8 +928,9 @@
 
       renderHotels();
       populateLocalSelect();
+      populateAlertHotelsSelect();
       renderBookings();
-      initChart();
+      renderPriceAlerts();
       fetchClusterNodes();
     });
 
@@ -897,16 +1006,20 @@
       document.getElementById(`tab-${tab}`).classList.remove("hidden");
 
       document.querySelectorAll(".nav-pill").forEach(btn => {
-        btn.classList.remove("bg-white/15", "border-white");
+        btn.classList.remove("bg-white/20", "border-white");
         btn.classList.add("border-transparent");
       });
       const activeBtn = document.getElementById(`nav-${tab}`);
       if (activeBtn) {
-        activeBtn.classList.add("bg-white/15", "border-white");
+        activeBtn.classList.add("bg-white/20", "border-white");
         activeBtn.classList.remove("border-transparent");
       }
 
-      if (tab === "monitor") fetchClusterNodes();
+      if (tab === "monitor") {
+        fetchClusterNodes();
+        renderPriceAlerts();
+        setTimeout(() => initChart(), 60);
+      }
       if (tab === "local") updateLocalGuide();
       if (tab === "bookings") renderBookings();
     }
@@ -918,6 +1031,12 @@
       const cleanCity = cityInput.trim();
       const cityName = cleanCity.split(",")[0].trim();
       const workers = ["worker-01", "worker-02", "worker-03"];
+
+      const dynamicPhotos = [
+        "https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=800&q=80",
+        "https://images.unsplash.com/photo-1549294413-26f195200c16?auto=format&fit=crop&w=800&q=80",
+        "https://images.unsplash.com/photo-1445019980597-93fa8acb246c?auto=format&fit=crop&w=800&q=80"
+      ];
 
       let seed = 0;
       for (let i = 0; i < cleanCity.length; i++) seed += cleanCity.charCodeAt(i);
@@ -934,7 +1053,8 @@
           breakfast: true,
           freeCancel: true,
           badge: "Destaque Nacional",
-          gradient: "from-[#003580] to-[#006ce4]"
+          badgeBg: "bg-[#FA8F8F] text-[#1a1a1a]",
+          gradient: "from-[#147578] to-[#1C969A]"
         },
         {
           prefix: "Imperial Palace & Suites",
@@ -947,7 +1067,8 @@
           breakfast: true,
           freeCancel: true,
           badge: "Preferido dos Hóspedes",
-          gradient: "from-[#004b93] to-[#1e88e5]"
+          badgeBg: "bg-[#8EC657] text-[#1a1a1a]",
+          gradient: "from-[#1C969A] to-[#2eb3b8]"
         },
         {
           prefix: "Pousada & Hotel Conforto",
@@ -960,7 +1081,8 @@
           breakfast: true,
           freeCancel: false,
           badge: "Melhor Preço",
-          gradient: "from-[#0d47a1] to-[#42a5f5]"
+          badgeBg: "bg-[#FBC663] text-[#1a1a1a]",
+          gradient: "from-[#0f5b5e] to-[#1C969A]"
         }
       ];
 
@@ -978,7 +1100,9 @@
         freeCancel: tpl.freeCancel,
         worker: workers[idx % workers.length],
         badge: tpl.badge,
+        badgeBg: tpl.badgeBg,
         gradient: tpl.gradient,
+        image: dynamicPhotos[(seed + idx) % dynamicPhotos.length],
         times: { car: `${5 + idx * 3} min`, bus: `${12 + idx * 4} min`, walk: `${10 + idx * 6} min` },
         pois: [
           { name: `Centro Histórico / Praça Central de ${cityName}`, category: "Turismo", dist: "250m" },
@@ -1032,6 +1156,8 @@
         document.getElementById("region-title").innerText = region;
         renderHotels();
         populateLocalSelect();
+        populateAlertHotelsSelect();
+        checkTriggeredPriceAlerts(false);
         banner.classList.add("hidden");
         showToast(`Tarifas atualizadas para ${region}`);
       }, 450);
@@ -1077,28 +1203,42 @@
 
       container.innerHTML = list.map(h => {
         const total = h.price * nights * occupancy.rooms;
+        const badgeStyle = h.badgeBg || "bg-[#8EC657] text-[#1a1a1a]";
         return `
-          <article class="bg-white border border-gray-200 hover:border-[#006ce4] rounded-lg p-4 shadow-sm transition grid grid-cols-1 md:grid-cols-12 gap-4">
+          <article class="bg-white border border-gray-200 hover:border-[#1C969A] rounded-lg p-4 shadow-sm transition grid grid-cols-1 md:grid-cols-12 gap-4">
             
-            <!-- Bloco Visual Esquerdo -->
-            <div class="md:col-span-4 rounded-lg bg-gradient-to-br ${h.gradient} p-4 text-white flex flex-col justify-between min-h-[160px]">
-              <div class="flex justify-between items-start">
-                <span class="bg-[#008009] text-white text-[10px] font-bold px-2 py-0.5 rounded">${h.badge}</span>
-              </div>
-              <div>
-                <span class="text-xs text-blue-100 block">${h.region}</span>
-                <span class="text-sm font-bold leading-snug block mt-0.5">${h.name}</span>
+            <!-- Bloco Visual Esquerdo com Foto Real -->
+            <div onclick="openBookingModal('${h.id}')"
+                 class="md:col-span-4 relative rounded-lg overflow-hidden bg-gradient-to-br ${h.gradient} min-h-[180px] cursor-pointer group">
+              <img src="${h.image}"
+                   alt="${h.name}"
+                   loading="lazy"
+                   onerror="this.style.display='none'"
+                   class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+              
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
+
+              <div class="relative z-10 h-full p-4 text-white flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                  <span class="${badgeStyle} text-[10px] font-extrabold px-2.5 py-0.5 rounded shadow">
+                    ${h.badge}
+                  </span>
+                </div>
+                <div>
+                  <span class="text-xs text-gray-200 drop-shadow block">${h.region}</span>
+                  <span class="text-sm font-bold leading-snug drop-shadow block mt-0.5">${h.name}</span>
+                </div>
               </div>
             </div>
 
             <!-- Informações Centrais -->
             <div class="md:col-span-5 flex flex-col justify-between space-y-2">
               <div>
-                <h3 class="text-lg font-bold text-[#006ce4] hover:underline cursor-pointer" onclick="openBookingModal('${h.id}')">
+                <h3 class="text-lg font-bold text-[#147578] hover:underline cursor-pointer" onclick="openBookingModal('${h.id}')">
                   ${h.name}
                 </h3>
                 <div class="flex flex-wrap items-center gap-2 text-xs mt-1">
-                  <button onclick="openLocalForHotel('${h.id}')" class="text-[#006ce4] font-semibold underline hover:text-[#003580]">
+                  <button onclick="openLocalForHotel('${h.id}')" class="text-[#1C969A] font-semibold underline hover:text-[#147578]">
                     ${h.address} · Mostrar no mapa
                   </button>
                   <span class="text-gray-400">•</span>
@@ -1107,33 +1247,31 @@
 
                 <!-- Selos de Benefícios -->
                 <div class="mt-3 space-y-1">
-                  ${h.breakfast ? `<span class="block text-xs font-semibold text-[#008009]">✓ Café da manhã incluso</span>` : ""}
-                  ${h.freeCancel ? `<span class="block text-xs font-semibold text-[#008009]">✓ Cancelamento grátis</span>` : ""}
+                  ${h.breakfast ? `<span class="block text-xs font-semibold text-[#558c22]">✓ Café da manhã incluso</span>` : ""}
+                  ${h.freeCancel ? `<span class="block text-xs font-semibold text-[#558c22]">✓ Cancelamento grátis</span>` : ""}
                 </div>
               </div>
 
               <!-- Preview Comércios Próximos -->
-              <div class="bg-[#f5f7fa] border border-gray-200 rounded p-2 text-[11px] text-gray-600 flex items-center justify-between">
+              <div class="bg-[#f4f8f8] border border-gray-200 rounded p-2 text-[11px] text-gray-600 flex items-center justify-between">
                 <span>Próximo: <strong>${h.pois[0].name}</strong> (${h.pois[0].dist})</span>
-                <button onclick="openLocalForHotel('${h.id}')" class="text-[#006ce4] font-semibold hover:underline">Ver arredores</button>
+                <button onclick="openLocalForHotel('${h.id}')" class="text-[#1C969A] font-semibold hover:underline">Ver arredores</button>
               </div>
             </div>
 
-            <!-- Coluna Direita: Nota + Preço + Botão Reservar -->
+            <!-- Coluna Direita: Nota + Preço + Botões -->
             <div class="md:col-span-3 flex flex-col justify-between items-end border-t md:border-t-0 md:border-l border-gray-100 pt-3 md:pt-0 md:pl-4 text-right">
               
-              <!-- Nota Estilo Booking -->
               <div class="flex items-center gap-2">
                 <div>
                   <div class="text-xs font-bold text-gray-900">${h.scoreLabel}</div>
                   <div class="text-[11px] text-gray-500">${h.reviews} avaliações</div>
                 </div>
-                <div class="bg-[#003580] text-white font-bold text-sm w-8 h-8 rounded-t-md rounded-br-md flex items-center justify-center">
+                <div class="bg-[#147578] text-white font-bold text-sm w-8 h-8 rounded-t-md rounded-br-md flex items-center justify-center">
                   ${h.score.toFixed(1).replace(".", ",")}
                 </div>
               </div>
 
-              <!-- Valor e Ação -->
               <div class="w-full space-y-2 mt-4">
                 <div>
                   <span class="text-[11px] text-gray-500 block">${nights} diárias · ${totalGuests} hósp. · ${occupancy.rooms} qto(s)</span>
@@ -1142,13 +1280,211 @@
                 </div>
 
                 <button onclick="openBookingModal('${h.id}')"
-                        class="w-full bg-[#006ce4] hover:bg-[#0057b8] text-white font-bold text-xs py-2.5 px-3 rounded transition shadow-sm">
+                        class="w-full bg-[#1C969A] hover:bg-[#147578] text-white font-bold text-xs py-2.5 px-3 rounded transition shadow-sm">
                   Reservar agora ›
+                </button>
+
+                <button onclick="openAlertForHotel('${h.id}')"
+                        class="w-full border border-[#1C969A] text-[#147578] hover:bg-[#e8f6f6] font-semibold text-[11px] py-1.5 px-3 rounded transition">
+                  Criar alerta de preço
                 </button>
               </div>
             </div>
 
           </article>
+        `;
+      }).join("");
+    }
+
+    // =========================================================
+    // SISTEMA DE ALERTAS DE PREÇO DO CLIENTE
+    // =========================================================
+    function populateAlertHotelsSelect() {
+      const select = document.getElementById("alert-hotel-select");
+      if (!select) return;
+      const all = Object.values(HOTELS_BY_REGION).flat();
+      select.innerHTML = all.map(h =>
+        `<option value="${h.id}">${h.name} (${h.region}) — R$ ${h.price.toFixed(2).replace(".", ",")}</option>`
+      ).join("");
+      updateAlertCurrentPriceHint();
+    }
+
+    function updateAlertCurrentPriceHint() {
+      const select = document.getElementById("alert-hotel-select");
+      if (!select) return;
+      const all = Object.values(HOTELS_BY_REGION).flat();
+      const hotel = all.find(h => h.id === select.value);
+      if (hotel) {
+        document.getElementById("alert-current-price-hint").innerText =
+          `Tarifa atual monitorada: R$ ${hotel.price.toFixed(2).replace(".", ",")} / noite`;
+        const suggested = Math.max(50, Math.round(hotel.price * 0.85));
+        document.getElementById("alert-target-price").placeholder = `Ex: ${suggested.toFixed(2)}`;
+      }
+    }
+
+    function openAlertForHotel(hotelId) {
+      switchTab("monitor");
+      populateAlertHotelsSelect();
+      document.getElementById("alert-hotel-select").value = hotelId;
+      updateAlertCurrentPriceHint();
+      document.getElementById("alert-target-price").focus();
+    }
+
+    function createPriceAlert(e) {
+      e.preventDefault();
+      const hotelId = document.getElementById("alert-hotel-select").value;
+      const targetPrice = parseFloat(document.getElementById("alert-target-price").value);
+      const contact = document.getElementById("alert-contact").value.trim();
+
+      const all = Object.values(HOTELS_BY_REGION).flat();
+      const hotel = all.find(h => h.id === hotelId);
+      if (!hotel || isNaN(targetPrice)) return;
+
+      const reachedImmediately = hotel.price <= targetPrice;
+
+      const newAlert = {
+        id: `AL-${Math.floor(10000 + Math.random() * 90000)}`,
+        hotelId: hotel.id,
+        hotelName: hotel.name,
+        region: hotel.region,
+        currentPrice: hotel.price,
+        targetPrice,
+        contact,
+        status: reachedImmediately ? "REACHED" : "MONITORING",
+        createdAt: new Date().toLocaleString("pt-BR")
+      };
+
+      priceAlerts.unshift(newAlert);
+      localStorage.setItem("hospedasync_alerts", JSON.stringify(priceAlerts));
+      document.getElementById("alert-target-price").value = "";
+      renderPriceAlerts();
+
+      if (reachedImmediately) {
+        triggerPriceDropBanner(newAlert, hotel.price);
+        showToast(`Alerta atingido! ${hotel.name} já está por R$ ${hotel.price.toFixed(2).replace(".", ",")}.`);
+      } else {
+        showToast(`Alerta criado! Avisaremos quando ${hotel.name} chegar a R$ ${targetPrice.toFixed(2).replace(".", ",")}.`);
+      }
+    }
+
+    function deletePriceAlert(id) {
+      priceAlerts = priceAlerts.filter(a => a.id !== id);
+      localStorage.setItem("hospedasync_alerts", JSON.stringify(priceAlerts));
+      renderPriceAlerts();
+      showToast("Alerta removido.");
+    }
+
+    function simulateWorkerPriceCheck() {
+      const all = Object.values(HOTELS_BY_REGION).flat();
+      if (all.length === 0) return;
+
+      // Simula variação de coleta nos hotéis (com chance maior de queda para hotéis com alerta)
+      all.forEach(h => {
+        const hasAlert = priceAlerts.some(a => a.hotelId === h.id && a.status === "MONITORING");
+        if (hasAlert) {
+          const alert = priceAlerts.find(a => a.hotelId === h.id && a.status === "MONITORING");
+          // Faz a tarifa cair para o valor alvo do cliente
+          h.price = Number(alert.targetPrice.toFixed(2));
+        } else {
+          const delta = (Math.random() * 24) - 12;
+          h.price = Number(Math.max(150, h.price + delta).toFixed(2));
+        }
+      });
+
+      jobsExecutedCount++;
+      document.getElementById("kpi-jobs").innerText = jobsExecutedCount;
+
+      renderHotels();
+      populateAlertHotelsSelect();
+      checkTriggeredPriceAlerts(true);
+      initChart();
+    }
+
+    function checkTriggeredPriceAlerts(fromWorkerSimulation) {
+      const all = Object.values(HOTELS_BY_REGION).flat();
+      let triggeredCount = 0;
+
+      priceAlerts = priceAlerts.map(alert => {
+        const hotel = all.find(h => h.id === alert.hotelId);
+        if (!hotel) return alert;
+
+        alert.currentPrice = hotel.price;
+        if (hotel.price <= alert.targetPrice) {
+          alert.status = "REACHED";
+          triggeredCount++;
+          triggerPriceDropBanner(alert, hotel.price);
+        }
+        return alert;
+      });
+
+      localStorage.setItem("hospedasync_alerts", JSON.stringify(priceAlerts));
+      renderPriceAlerts();
+
+      if (fromWorkerSimulation) {
+        if (triggeredCount > 0) {
+          showToast(`Workers detectaram ${triggeredCount} tarifa(s) no seu preço-alvo!`);
+        } else {
+          showToast("Varredura concluída. Crie um alerta para testar o aviso automático.");
+        }
+      }
+    }
+
+    function triggerPriceDropBanner(alert, currentPrice) {
+      const banner = document.getElementById("price-drop-banner");
+      const text = document.getElementById("price-drop-text");
+      const btn = document.getElementById("price-drop-book-btn");
+
+      text.innerText = `${alert.hotelName} (${alert.region}) caiu para R$ ${currentPrice.toFixed(2).replace(".", ",")} (sua meta: R$ ${alert.targetPrice.toFixed(2).replace(".", ",")}) — Notificação enviada para ${alert.contact}`;
+      btn.onclick = () => openBookingModal(alert.hotelId);
+      banner.classList.remove("hidden");
+    }
+
+    function renderPriceAlerts() {
+      const badge = document.getElementById("alerts-badge");
+      const countLabel = document.getElementById("alerts-count-label");
+      const listEl = document.getElementById("price-alerts-list");
+      if (!listEl) return;
+
+      badge.innerText = priceAlerts.length;
+      countLabel.innerText = `${priceAlerts.length} ${priceAlerts.length === 1 ? "alerta configurado" : "alertas configurados"}`;
+
+      if (priceAlerts.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-[#f4f8f8] border border-dashed border-gray-300 rounded-lg p-6 text-center space-y-1">
+            <p class="text-xs font-bold text-gray-700">Você ainda não possui alertas de preço ativos</p>
+            <p class="text-[11px] text-gray-500">Use o formulário ao lado para definir o valor ideal de um hotel.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = priceAlerts.map(a => {
+        const isReached = a.status === "REACHED";
+        return `
+          <div class="border ${isReached ? "border-[#8EC657] bg-[#8EC657]/15" : "border-gray-200 bg-[#f4f8f8]"} rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${isReached ? "bg-[#8EC657] text-[#1a1a1a]" : "bg-[#1C969A] text-white"}">
+                  ${isReached ? "META ATINGIDA!" : "MONITORANDO"}
+                </span>
+                <span class="text-xs font-bold text-gray-900">${a.hotelName}</span>
+              </div>
+              <p class="text-[11px] text-gray-600">
+                Meta: <strong>R$ ${a.targetPrice.toFixed(2).replace(".", ",")}</strong> · Atual: <strong>R$ ${a.currentPrice.toFixed(2).replace(".", ",")}</strong> · Aviso: ${a.contact}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              ${isReached ? `
+                <button onclick="openBookingModal('${a.hotelId}')" class="bg-[#147578] hover:bg-[#0f5b5e] text-white font-bold text-[11px] px-3 py-1.5 rounded transition">
+                  Reservar
+                </button>
+              ` : ""}
+              <button onclick="deletePriceAlert('${a.id}')" class="border border-[#FA8F8F] bg-white hover:bg-[#FA8F8F] text-[#9b2c2c] hover:text-white text-[11px] font-semibold px-2.5 py-1.5 rounded transition">
+                Excluir
+              </button>
+            </div>
+          </div>
         `;
       }).join("");
     }
@@ -1178,7 +1514,6 @@
       document.getElementById("modal-rooms-count").innerText = occupancy.rooms;
       document.getElementById("modal-total").innerText = `R$ ${total.toFixed(2).replace(".", ",")}`;
 
-      // Gera inputs dinâmicos para os acompanhantes extras (total de hóspedes - 1 titular)
       const totalCompanions = (occupancy.adults + occupancy.children) - 1;
       const compWrapper = document.getElementById("companions-wrapper");
       const compInputs = document.getElementById("companions-inputs");
@@ -1186,7 +1521,7 @@
       if (totalCompanions > 0) {
         compWrapper.classList.remove("hidden");
         compInputs.innerHTML = Array.from({ length: totalCompanions }, (_, i) => `
-          <input type="text" class="companion-name-input w-full border border-gray-300 rounded-md px-3 py-1.5 text-xs focus:outline-none focus:border-[#006ce4]"
+          <input type="text" class="companion-name-input w-full border border-gray-300 rounded-md px-3 py-1.5 text-xs focus:outline-none focus:border-[#1C969A]"
                  placeholder="Nome do acompanhante ${i + 1}" />
         `).join("");
       } else {
@@ -1253,7 +1588,7 @@
           <div class="bg-white border border-gray-200 rounded-lg p-12 text-center space-y-3">
             <h3 class="text-base font-bold text-gray-800">Nenhuma reserva ativa no momento</h3>
             <p class="text-xs text-gray-500">Pesquise um destino na aba Estadias e clique em "Reservar agora" para confirmar sua hospedagem.</p>
-            <button onclick="switchTab('stays')" class="bg-[#006ce4] text-white font-semibold text-xs px-4 py-2 rounded">
+            <button onclick="switchTab('stays')" class="bg-[#1C969A] text-white font-semibold text-xs px-4 py-2 rounded">
               Explorar Acomodações
             </button>
           </div>
@@ -1265,16 +1600,16 @@
         <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div class="space-y-1">
             <div class="flex items-center gap-2">
-              <span class="bg-[#008009] text-white text-[10px] font-bold px-2 py-0.5 rounded">CONFIRMADA</span>
+              <span class="bg-[#8EC657] text-[#1a1a1a] text-[10px] font-extrabold px-2 py-0.5 rounded">CONFIRMADA</span>
               <span class="font-mono text-xs text-gray-500">Código: ${b.id}</span>
             </div>
-            <h3 class="text-lg font-bold text-[#003580]">${b.hotel.name}</h3>
+            <h3 class="text-lg font-bold text-[#147578]">${b.hotel.name}</h3>
             <p class="text-xs text-gray-600">${b.hotel.address} — ${b.hotel.region}</p>
             <p class="text-xs text-gray-700 pt-1">
               <strong>Titular:</strong> ${b.guestName} | <strong>Check-in:</strong> ${b.checkin} | <strong>Check-out:</strong> ${b.checkout} (${b.nights} diárias)
             </p>
             ${b.occupancyText ? `<p class="text-xs text-gray-500"><strong>Ocupação:</strong> ${b.occupancyText}</p>` : ""}
-            ${b.companions && b.companions.length > 0 ? `<p class="text-xs text-[#003580]"><strong>Acompanhantes:</strong> ${b.companions.join(", ")}</p>` : ""}
+            ${b.companions && b.companions.length > 0 ? `<p class="text-xs text-[#147578]"><strong>Acompanhantes:</strong> ${b.companions.join(", ")}</p>` : ""}
           </div>
 
           <div class="flex flex-col items-start md:items-end justify-between gap-2 border-t md:border-t-0 pt-3 md:pt-0 border-gray-100">
@@ -1283,10 +1618,10 @@
               <span class="text-xl font-extrabold text-gray-900">R$ ${b.total.toFixed(2).replace(".", ",")}</span>
             </div>
             <div class="flex gap-2">
-              <button onclick="openLocalForHotel('${b.hotel.id}')" class="bg-[#006ce4] hover:bg-[#0057b8] text-white font-semibold text-xs px-3 py-1.5 rounded transition">
+              <button onclick="openLocalForHotel('${b.hotel.id}')" class="bg-[#1C969A] hover:bg-[#147578] text-white font-semibold text-xs px-3 py-1.5 rounded transition">
                 Como Chegar
               </button>
-              <button onclick="cancelBooking('${b.id}')" class="border border-gray-300 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-gray-600 text-xs px-3 py-1.5 rounded transition">
+              <button onclick="cancelBooking('${b.id}')" class="border border-[#FA8F8F] bg-[#FA8F8F]/15 hover:bg-[#FA8F8F] text-[#9b2c2c] hover:text-white font-medium text-xs px-3 py-1.5 rounded transition">
                 Cancelar
               </button>
             </div>
@@ -1314,10 +1649,10 @@
     function setPoiFilter(cat, btnEl) {
       activePoiFilter = cat;
       document.querySelectorAll(".poi-btn").forEach(b => {
-        b.classList.remove("bg-[#003580]", "text-white", "font-semibold");
+        b.classList.remove("bg-[#147578]", "text-white", "font-semibold");
         b.classList.add("bg-gray-100", "text-gray-700");
       });
-      btnEl.classList.add("bg-[#003580]", "text-white", "font-semibold");
+      btnEl.classList.add("bg-[#147578]", "text-white", "font-semibold");
       btnEl.classList.remove("bg-gray-100", "text-gray-700");
       updateLocalGuide();
     }
@@ -1346,15 +1681,15 @@
       document.getElementById("poi-grid").innerHTML = pois.map(p => {
         const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + " " + hotel.region)}`;
         return `
-          <div class="bg-[#f5f7fa] border border-gray-200 rounded-lg p-3.5 flex flex-col justify-between gap-2">
+          <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 flex flex-col justify-between gap-2">
             <div>
               <div class="flex items-center justify-between">
-                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-blue-100 text-[#003580]">${p.category}</span>
+                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#1C969A]/15 text-[#147578]">${p.category}</span>
                 <span class="font-mono text-xs font-semibold text-gray-700">${p.dist}</span>
               </div>
               <h4 class="text-sm font-bold text-gray-900 mt-2">${p.name}</h4>
             </div>
-            <a href="${searchUrl}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-[#006ce4] hover:underline">
+            <a href="${searchUrl}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-[#1C969A] hover:underline">
               Ver localização no mapa ↗
             </a>
           </div>
@@ -1377,54 +1712,64 @@
         if (entries.length === 0) throw new Error();
 
         container.innerHTML = entries.map(([id, info]) => `
-          <div class="bg-[#f5f7fa] border border-gray-200 rounded p-3 flex items-center justify-between">
+          <div class="bg-[#f4f8f8] border border-gray-200 rounded p-3 flex items-center justify-between">
             <div>
               <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span class="font-mono text-xs font-bold text-[#003580]">${id}</span>
+                <span class="w-2 h-2 rounded-full bg-[#8EC657]"></span>
+                <span class="font-mono text-xs font-bold text-[#147578]">${id}</span>
               </div>
               <span class="font-mono text-[11px] text-gray-500 block mt-0.5">${info.endpoint}</span>
             </div>
-            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">ONLINE</span>
+            <span class="text-[11px] font-bold text-[#1a1a1a] bg-[#8EC657]/40 px-2 py-0.5 rounded border border-[#8EC657]">ONLINE</span>
           </div>
         `).join("");
       } catch {
         const defaultNodes = [
           { id: "worker-01", endpoint: "http://worker-01:8001" },
-          { id: "worker-02", endpoint: "http://worker-02:8001" },
-          { id: "worker-03", endpoint: "http://worker-03:8001" }
+          { id: "worker-02", endpoint: "http://worker-02:8002" },
+          { id: "worker-03", endpoint: "http://worker-03:8003" }
         ];
         container.innerHTML = defaultNodes.map(n => `
-          <div class="bg-[#f5f7fa] border border-gray-200 rounded p-3 flex items-center justify-between">
+          <div class="bg-[#f4f8f8] border border-gray-200 rounded p-3 flex items-center justify-between">
             <div>
               <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span class="font-mono text-xs font-bold text-[#003580]">${n.id}</span>
+                <span class="w-2 h-2 rounded-full bg-[#8EC657]"></span>
+                <span class="font-mono text-xs font-bold text-[#147578]">${n.id}</span>
               </div>
               <span class="font-mono text-[11px] text-gray-500 block mt-0.5">${n.endpoint}</span>
             </div>
-            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">ATIVO</span>
+            <span class="text-[11px] font-bold text-[#1a1a1a] bg-[#8EC657]/40 px-2 py-0.5 rounded border border-[#8EC657]">ATIVO</span>
           </div>
         `).join("");
       }
     }
 
     function initChart() {
-      const ctx = document.getElementById("rateChart").getContext("2d");
-      new Chart(ctx, {
+      const canvas = document.getElementById("rateChart");
+      if (!canvas) return;
+      if (rateChartInstance) {
+        rateChartInstance.destroy();
+      }
+      const ctx = canvas.getContext("2d");
+      const all = Object.values(HOTELS_BY_REGION).flat();
+      const labels = all.slice(0, 8).map(h => h.name.split(" ").slice(0, 2).join(" "));
+      const prices = all.slice(0, 8).map(h => h.price);
+
+      rateChartInstance = new Chart(ctx, {
         type: "line",
         data: {
-          labels: ["Poços de Caldas", "São Thomé", "Foz do Iguaçu", "São Paulo", "Gramado", "Rio de Janeiro"],
+          labels,
           datasets: [{
-            label: "Tarifa Média Coletada (R$)",
-            data: [331.6, 280.0, 390.0, 589.0, 690.0, 740.0],
-            borderColor: "#006ce4",
-            backgroundColor: "rgba(0, 108, 228, 0.1)",
+            label: "Diária Atual (R$)",
+            data: prices,
+            borderColor: "#1C969A",
+            backgroundColor: "rgba(28, 150, 154, 0.14)",
             borderWidth: 2.5,
             fill: true,
             tension: 0.3,
-            pointBackgroundColor: "#003580",
-            pointRadius: 4
+            pointBackgroundColor: "#FA8F8F",
+            pointBorderColor: "#147578",
+            pointRadius: 5
           }]
         },
         options: {
@@ -1432,7 +1777,7 @@
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
           scales: {
-            y: { beginAtZero: false, grid: { color: "#f1f5f9" } },
+            y: { beginAtZero: false, grid: { color: "#eef4f4" } },
             x: { grid: { display: false } }
           }
         }
@@ -1443,7 +1788,7 @@
       const t = document.getElementById("toast");
       document.getElementById("toast-text").innerText = msg;
       t.classList.remove("hidden");
-      setTimeout(() => t.classList.add("hidden"), 3000);
+      setTimeout(() => t.classList.add("hidden"), 3500);
     }
   </script>
 </body>
