@@ -12,9 +12,7 @@
     .font-mono { font-family: 'JetBrains Mono', monospace; }
   </style>
   <script>
-    // Verifica autenticação (se estiver usando a rota /login)
     if (!localStorage.getItem('hospeda_token')) {
-      // Caso queira testar direto sem passar pelo login, comente a linha abaixo:
       window.location.replace('/login');
     }
   </script>
@@ -26,28 +24,36 @@
   <!-- ========================================================= -->
   <header class="bg-[#003580] text-white sticky top-0 z-50 shadow-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Linha 1: Logo, Status Distribuído e Usuário -->
+      <!-- Linha 1: Logo, Moeda, Bandeira do Brasil, Ajuda (?) e Usuário -->
       <div class="flex items-center justify-between h-16">
         <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('stays')">
           <span class="text-2xl font-extrabold tracking-tight text-white">Hospeda<span class="text-[#6cb2ff]">Sync</span></span>
-          <span class="hidden sm:inline-block text-[11px] font-mono bg-[#00224f] text-[#a3ceff] px-2 py-0.5 rounded border border-[#1a4f9c]">
-            Distributed Engine
-          </span>
         </div>
 
-        <div class="flex items-center gap-3 sm:gap-5">
-          <span class="hidden md:inline text-xs font-semibold text-white/90">BRL</span>
+        <div class="flex items-center gap-3 sm:gap-4">
+          <!-- Moeda BRL -->
+          <span class="text-xs font-bold text-white/95 tracking-wide px-2 py-1.5 rounded hover:bg-white/10 cursor-default" title="Moeda: Real Brasileiro">
+            BRL
+          </span>
 
-          <!-- Status Nodes (Service Discovery) -->
-          <button onclick="switchTab('monitor')" title="Ver workers ativos no cluster"
-                  class="flex items-center gap-2 bg-[#00224f] hover:bg-[#001b3d] border border-[#1a4f9c] px-3 py-1.5 rounded-md text-xs transition">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span class="text-blue-100 hidden sm:inline">Nodes:</span>
-            <span id="navbar-node-count" class="font-mono font-bold text-white">3</span>
+          <!-- Bandeira do Brasil Circular -->
+          <div class="w-7 h-7 rounded-full overflow-hidden border border-white/30 shadow-xs shrink-0 flex items-center justify-center" title="Idioma: Português (Brasil)">
+            <svg viewBox="0 0 36 36" class="w-full h-full object-cover">
+              <rect width="36" height="36" fill="#009c3b"/>
+              <polygon points="18,5 32,18 18,31 4,18" fill="#ffdf00"/>
+              <circle cx="18" cy="18" r="6.5" fill="#002776"/>
+              <path d="M12.2,16.5 Q18,14.5 23.8,18.2" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+            </svg>
+          </div>
+
+          <!-- Botão '?' Central de Ajuda -->
+          <button onclick="openHelpModal()" title="Central de Ajuda e Dúvidas Frequentes"
+                  class="w-7 h-7 rounded-full border-2 border-white text-white hover:bg-white/15 flex items-center justify-center font-bold text-sm transition shrink-0">
+            ?
           </button>
 
           <!-- Usuário Logado & Botão Sair -->
-          <div class="flex items-center gap-2.5 border-l border-[#1a4f9c] pl-3 sm:pl-5">
+          <div class="flex items-center gap-2.5 border-l border-[#1a4f9c] pl-3 sm:pl-4">
             <div class="text-right leading-tight hidden sm:block">
               <span id="navUsername" class="text-xs font-semibold text-white block">admin</span>
               <span id="navUserRole" class="text-[10px] text-blue-200 font-mono uppercase block">ADMIN</span>
@@ -99,7 +105,7 @@
       <div class="max-w-7xl mx-auto space-y-2">
         <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Encontre sua próxima estadia</h1>
         <p class="text-base sm:text-lg text-blue-100 font-normal">
-          Compare tarifas coletadas em tempo real por nossos nós distribuídos, reserve e explore os arredores.
+          Compare tarifas coletadas em tempo real em qualquer destino do Brasil, reserve e explore os arredores.
         </p>
       </div>
     </section>
@@ -108,19 +114,45 @@
     <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-8 z-30">
       <form onsubmit="handleSearch(event)" class="bg-[#febb02] p-1 rounded-lg shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-1">
         
-        <!-- Campo 1: Região / Destino -->
+        <!-- Campo 1: Região / Destino (Qualquer Cidade do Brasil) -->
         <div class="lg:col-span-4 bg-white rounded-md flex items-center px-3.5 py-2.5">
           <svg class="w-5 h-5 text-gray-500 mr-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           <div class="w-full">
-            <label class="block text-[10px] font-semibold text-gray-500 uppercase">Para onde você vai?</label>
-            <select id="search-region" class="w-full text-sm font-medium text-gray-900 bg-transparent focus:outline-none cursor-pointer">
-              <option value="Poços de Caldas, MG">Poços de Caldas, Minas Gerais</option>
-              <option value="São Thomé das Letras, MG">São Thomé das Letras, Minas Gerais</option>
-              <option value="São Paulo, SP">São Paulo, São Paulo</option>
-              <option value="Rio de Janeiro, RJ">Rio de Janeiro, Rio de Janeiro</option>
-              <option value="Gramado, RS">Gramado, Rio Grande do Sul</option>
-              <option value="Foz do Iguaçu, PR">Foz do Iguaçu, Paraná</option>
-            </select>
+            <label class="block text-[10px] font-semibold text-gray-500 uppercase">Para onde você vai? (Todo o Brasil)</label>
+            <input type="text" id="search-region" list="brazil-cities" required value="Poços de Caldas, MG"
+                   placeholder="Digite qualquer cidade ou estado..."
+                   class="w-full text-sm font-medium text-gray-900 bg-transparent focus:outline-none" />
+            <datalist id="brazil-cities">
+              <option value="Poços de Caldas, MG">
+              <option value="Belo Horizonte, MG">
+              <option value="Ouro Preto, MG">
+              <option value="São Thomé das Letras, MG">
+              <option value="São Paulo, SP">
+              <option value="Campos do Jordão, SP">
+              <option value="Rio de Janeiro, RJ">
+              <option value="Búzios, RJ">
+              <option value="Vitória, ES">
+              <option value="Gramado, RS">
+              <option value="Florianópolis, SC">
+              <option value="Balneário Camboriú, SC">
+              <option value="Curitiba, PR">
+              <option value="Foz do Iguaçu, PR">
+              <option value="Salvador, BA">
+              <option value="Porto Seguro, BA">
+              <option value="Recife, PE">
+              <option value="Porto de Galinhas, PE">
+              <option value="Fortaleza, CE">
+              <option value="Natal, RN">
+              <option value="Maceió, AL">
+              <option value="Brasília, DF">
+              <option value="Caldas Novas, GO">
+              <option value="Bonito, MS">
+              <option value="Cuiabá, MT">
+              <option value="Manaus, AM">
+              <option value="Belém, PA">
+              <option value="Alter do Chão, PA">
+              <option value="Jalapão, TO">
+            </datalist>
           </div>
         </div>
 
@@ -164,7 +196,7 @@
           <span class="w-3.5 h-3.5 border-2 border-[#006ce4] border-t-transparent rounded-full animate-spin"></span>
           <span id="scraping-msg">Disparando consulta distribuída para os workers da região...</span>
         </div>
-        <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-blue-200">Service Discovery Ativo</span>
+        <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-blue-200">Coleta em Tempo Real</span>
       </div>
     </div>
 
@@ -173,7 +205,6 @@
       
       <!-- Sidebar Esquerda (Filtros) -->
       <aside class="lg:col-span-3 space-y-4">
-        <!-- Mini Card Mapa / Como Chegar -->
         <div class="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm">
           <div class="bg-gradient-to-r from-[#003580] to-[#006ce4] p-4 text-white">
             <h3 class="text-sm font-bold">Explorar no Mapa</h3>
@@ -186,7 +217,6 @@
           </div>
         </div>
 
-        <!-- Filtros Rápidos -->
         <div class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm space-y-4">
           <h3 class="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">Filtrar por:</h3>
           
@@ -230,7 +260,6 @@
           </div>
         </div>
 
-        <!-- Container dos Cards Horizontais Estilo Booking -->
         <div id="hotels-list-container" class="space-y-4">
           <!-- Preenchido via JS -->
         </div>
@@ -275,7 +304,6 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Painel de Rota -->
         <div class="lg:col-span-5 bg-[#f5f7fa] border border-gray-200 rounded-lg p-5 flex flex-col justify-between space-y-5">
           <div class="space-y-3">
             <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#003580] text-white">Rota & Navegação</span>
@@ -310,7 +338,6 @@
           </a>
         </div>
 
-        <!-- Painel Comércios Próximos -->
         <div class="lg:col-span-7 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-base font-bold text-gray-900">O que há nos arredores</h3>
@@ -331,7 +358,7 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- ABA 4: MONITOR TÉCNICO & COMPSET (PARA BANCA/PROFESSOR)   -->
+  <!-- ABA 4: MONITOR TÉCNICO & COMPSET                          -->
   <!-- ========================================================= -->
   <div id="tab-monitor" class="tab-section hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
     <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -344,7 +371,6 @@
       </button>
     </div>
 
-    <!-- KPIs Técnicos -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white border border-gray-200 p-5 rounded-lg shadow-sm">
         <span class="text-xs font-semibold text-gray-500">Workers Ativos</span>
@@ -368,7 +394,6 @@
       </div>
     </div>
 
-    <!-- Nós Registrados + Gráfico -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div class="lg:col-span-5 bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-3">
         <h3 class="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">Nós Registrados (/registry/nodes)</h3>
@@ -432,6 +457,62 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL DE AJUDA & DÚVIDAS FREQUENTES (BOTÃO '?')           -->
+  <!-- ========================================================= -->
+  <div id="help-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-5 border border-gray-200">
+      <div class="flex items-center justify-between border-b border-gray-200 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-[#003580] text-white font-bold text-sm flex items-center justify-center">?</span>
+          <h3 class="text-lg font-bold text-[#003580]">Central de Ajuda HospedaSync</h3>
+        </div>
+        <button onclick="closeHelpModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
+      </div>
+
+      <div class="space-y-3 max-h-80 overflow-y-auto pr-1 text-xs">
+        <div class="bg-[#f5f7fa] border border-gray-200 rounded-lg p-3.5 space-y-1">
+          <h4 class="font-bold text-gray-900 text-sm">Como funciona a comparação de tarifas?</h4>
+          <p class="text-gray-600 leading-relaxed">
+            Ao pesquisar qualquer destino do Brasil, nossos coletores distribuídos consultam as principais plataformas em tempo real para exibir a menor diária disponível sem taxas ocultas.
+          </p>
+        </div>
+
+        <div class="bg-[#f5f7fa] border border-gray-200 rounded-lg p-3.5 space-y-1">
+          <h4 class="font-bold text-gray-900 text-sm">Posso cancelar ou alterar minha reserva?</h4>
+          <p class="text-gray-600 leading-relaxed">
+            Sim! Acomodações identificadas com o selo <strong class="text-[#008009]">✓ Cancelamento grátis</strong> podem ser canceladas diretamente na aba <strong>Minhas Reservas</strong> sem custo adicional.
+          </p>
+        </div>
+
+        <div class="bg-[#f5f7fa] border border-gray-200 rounded-lg p-3.5 space-y-1">
+          <h4 class="font-bold text-gray-900 text-sm">Como traçar rotas e ver comércios próximos?</h4>
+          <p class="text-gray-600 leading-relaxed">
+            Clique em <strong>Mostrar no mapa</strong> ou acesse a aba <strong>Como Chegar & Arredores</strong> para calcular o tempo de deslocamento e visualizar restaurantes, farmácias e pontos turísticos ao redor do hotel.
+          </p>
+        </div>
+
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3.5 space-y-2">
+          <h4 class="font-bold text-[#003580] text-sm">Ainda tem alguma dúvida?</h4>
+          <p class="text-gray-600">Envie sua pergunta para nossa equipe de atendimento:</p>
+          <div class="flex gap-2">
+            <input type="text" id="help-question-input" placeholder="Digite sua dúvida aqui..."
+                   class="flex-1 bg-white border border-gray-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:border-[#006ce4]" />
+            <button onclick="sendHelpQuestion()" class="bg-[#006ce4] hover:bg-[#0057b8] text-white font-semibold px-3.5 py-1.5 rounded transition">
+              Enviar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-1 border-t border-gray-100">
+        <button onclick="closeHelpModal()" class="bg-[#003580] hover:bg-[#00224f] text-white font-semibold px-5 py-2 rounded text-xs transition">
+          Entendi
+        </button>
+      </div>
     </div>
   </div>
 
@@ -683,6 +764,25 @@
     }
 
     // =========================================================
+    // MODAL DE AJUDA (?)
+    // =========================================================
+    function openHelpModal() {
+      document.getElementById("help-modal").classList.remove("hidden");
+    }
+
+    function closeHelpModal() {
+      document.getElementById("help-modal").classList.add("hidden");
+    }
+
+    function sendHelpQuestion() {
+      const input = document.getElementById("help-question-input");
+      if (!input.value.trim()) return;
+      input.value = "";
+      closeHelpModal();
+      showToast("Dúvida enviada! Nossa equipe responderá em breve.");
+    }
+
+    // =========================================================
     // NAVEGAÇÃO ENTRE PÍLULAS DA NAVBAR
     // =========================================================
     function switchTab(tab) {
@@ -705,17 +805,92 @@
     }
 
     // =========================================================
-    // BUSCA MULTI-REGIÃO & DISPATCH PARA WORKERS
+    // GERADOR NACIONAL & BUSCA MULTI-REGIÃO
     // =========================================================
+    function generateHotelsForCity(cityInput) {
+      const cleanCity = cityInput.trim();
+      const cityName = cleanCity.split(",")[0].trim();
+      const workers = ["worker-01", "worker-02", "worker-03"];
+
+      let seed = 0;
+      for (let i = 0; i < cleanCity.length; i++) seed += cleanCity.charCodeAt(i);
+
+      const templates = [
+        {
+          prefix: "Grand Plaza Hotel",
+          street: `Av. Central, ${120 + (seed % 800)} - Centro`,
+          dist: "A 200m do centro",
+          basePrice: 380 + (seed % 190),
+          score: 9.1,
+          scoreLabel: "Fantástico",
+          reviews: 210 + (seed % 400),
+          breakfast: true,
+          freeCancel: true,
+          badge: "Destaque Nacional",
+          gradient: "from-[#003580] to-[#006ce4]"
+        },
+        {
+          prefix: "Imperial Palace & Suites",
+          street: `Rua Principal, ${310 + (seed % 500)} - Região Nobre`,
+          dist: "A 450m do centro",
+          basePrice: 490 + (seed % 240),
+          score: 9.4,
+          scoreLabel: "Excepcional",
+          reviews: 340 + (seed % 500),
+          breakfast: true,
+          freeCancel: true,
+          badge: "Preferido dos Hóspedes",
+          gradient: "from-[#004b93] to-[#1e88e5]"
+        },
+        {
+          prefix: "Pousada & Hotel Conforto",
+          street: `Av. das Flores, ${85 + (seed % 300)} - Jardim`,
+          dist: "A 700m do centro",
+          basePrice: 235 + (seed % 110),
+          score: 8.5,
+          scoreLabel: "Muito bom",
+          reviews: 145 + (seed % 220),
+          breakfast: true,
+          freeCancel: false,
+          badge: "Melhor Preço",
+          gradient: "from-[#0d47a1] to-[#42a5f5]"
+        }
+      ];
+
+      return templates.map((tpl, idx) => ({
+        id: `dyn-${seed}-${idx}`,
+        name: `${tpl.prefix} ${cityName}`,
+        region: cleanCity,
+        address: tpl.street,
+        distance: tpl.dist,
+        price: Number(tpl.basePrice.toFixed(2)),
+        score: tpl.score,
+        scoreLabel: tpl.scoreLabel,
+        reviews: tpl.reviews,
+        breakfast: tpl.breakfast,
+        freeCancel: tpl.freeCancel,
+        worker: workers[idx % workers.length],
+        badge: tpl.badge,
+        gradient: tpl.gradient,
+        times: { car: `${5 + idx * 3} min`, bus: `${12 + idx * 4} min`, walk: `${10 + idx * 6} min` },
+        pois: [
+          { name: `Centro Histórico / Praça Central de ${cityName}`, category: "Turismo", dist: "250m" },
+          { name: `Restaurante Sabores de ${cityName}`, category: "Restaurante", dist: "180m" },
+          { name: `Drogaria Central 24h`, category: "Farmácia", dist: "120m" },
+          { name: `Mercado Cultural de ${cityName}`, category: "Turismo", dist: "450m" }
+        ]
+      }));
+    }
+
     async function handleSearch(e) {
       e.preventDefault();
-      const region = document.getElementById("search-region").value;
+      const region = document.getElementById("search-region").value.trim() || "Poços de Caldas, MG";
       const checkin = document.getElementById("search-checkin").value;
       const checkout = document.getElementById("search-checkout").value;
 
       const banner = document.getElementById("scraping-banner");
       banner.classList.remove("hidden");
-      document.getElementById("scraping-msg").innerText = `Disparando consulta distribuída para ${region}...`;
+      document.getElementById("scraping-msg").innerText = `Disparando varredura nacional distribuída para ${region}...`;
 
       try {
         const res = await fetch("/jobs/dispatch", {
@@ -736,13 +911,23 @@
       }
 
       setTimeout(() => {
-        currentHotels = [...(HOTELS_BY_REGION[region] || [])];
+        const matchedKey = Object.keys(HOTELS_BY_REGION).find(
+          k => k.toLowerCase() === region.toLowerCase() || k.toLowerCase().startsWith(region.toLowerCase())
+        );
+
+        const hotelsResult = matchedKey
+          ? [...HOTELS_BY_REGION[matchedKey]]
+          : generateHotelsForCity(region);
+
+        HOTELS_BY_REGION[region] = hotelsResult;
+        currentHotels = hotelsResult;
+
         document.getElementById("region-title").innerText = region;
         renderHotels();
         populateLocalSelect();
         banner.classList.add("hidden");
         showToast(`Tarifas atualizadas para ${region}`);
-      }, 500);
+      }, 450);
     }
 
     function getNightsCount() {
@@ -791,7 +976,6 @@
             <div class="md:col-span-4 rounded-lg bg-gradient-to-br ${h.gradient} p-4 text-white flex flex-col justify-between min-h-[160px]">
               <div class="flex justify-between items-start">
                 <span class="bg-[#008009] text-white text-[10px] font-bold px-2 py-0.5 rounded">${h.badge}</span>
-                <span class="bg-black/30 backdrop-blur-xs text-[10px] font-mono px-2 py-0.5 rounded">${h.worker}</span>
               </div>
               <div>
                 <span class="text-xs text-blue-100 block">${h.region}</span>
@@ -1051,7 +1235,6 @@
         const res = await fetch("/registry/nodes");
         if (!res.ok) throw new Error();
         const data = await res.json();
-        document.getElementById("navbar-node-count").innerText = data.count;
         document.getElementById("kpi-workers").innerText = data.count;
 
         const entries = Object.entries(data.active_nodes || {});
@@ -1070,7 +1253,6 @@
           </div>
         `).join("");
       } catch {
-        // Fallback visual com os 3 workers do cluster
         const defaultNodes = [
           { id: "worker-01", endpoint: "http://worker-01:8001" },
           { id: "worker-02", endpoint: "http://worker-02:8001" },
