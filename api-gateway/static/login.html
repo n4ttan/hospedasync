@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Entrar | HospedaSync — Reservas & Inteligência Tarifária</title>
+  <title>Acesso | HospedaSync — Reservas & Inteligência Tarifária</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
@@ -64,11 +64,11 @@
             A tarifa ideal para sua próxima viagem, no momento certo.
           </h1>
           <p id="slide-subtitle" class="text-sm xl:text-base text-[#e0f5f5] leading-relaxed">
-            Nossos workers monitoram diárias em tempo real em todo o país e avisam você assim que o hotel escolhido atinge o preço desejado.
+            Nossos coletores monitoram diárias em tempo real em todo o país e avisam você assim que o hotel escolhido atinge o preço desejado.
           </p>
         </div>
 
-        <!-- Cards Ilustrativos de Recursos com a Paleta -->
+        <!-- Cards Ilustrativos de Recursos -->
         <div class="grid grid-cols-2 gap-3.5 pt-2">
           <div class="bg-white/12 backdrop-blur-md border border-white/20 rounded-xl p-4 space-y-1.5">
             <div class="flex items-center justify-between">
@@ -82,7 +82,7 @@
           <div class="bg-white/12 backdrop-blur-md border border-white/20 rounded-xl p-4 space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-bold text-[#FA8F8F] uppercase">Oferta Verificada</span>
-              <span class="text-[10px] font-mono bg-white/15 px-1.5 py-0.5 rounded">3 Workers</span>
+              <span class="text-[10px] font-mono bg-white/15 px-1.5 py-0.5 rounded">Tempo Real</span>
             </div>
             <p class="text-xs font-semibold text-white">Comparação sem taxas ocultas</p>
             <p class="text-[11px] text-white/75">Cancelamento grátis & guia local</p>
@@ -105,11 +105,11 @@
     </section>
 
     <!-- ========================================================= -->
-    <!-- LADO DIREITO: FORMULÁRIO DE LOGIN                         -->
+    <!-- LADO DIREITO: FORMULÁRIO DE LOGIN & CADASTRO              -->
     <!-- ========================================================= -->
-    <main class="lg:col-span-5 flex flex-col justify-between p-6 sm:p-10 xl:p-14 bg-white">
+    <main class="lg:col-span-5 flex flex-col justify-between p-6 sm:p-10 xl:p-14 bg-white overflow-y-auto">
       
-      <!-- Cabeçalho Mobile (aparece apenas em telas menores) -->
+      <!-- Cabeçalho Mobile -->
       <div class="flex items-center justify-between lg:justify-end">
         <div class="flex items-center gap-2 lg:hidden">
           <div class="w-8 h-8 rounded-lg bg-[#1C969A] text-[#FBC663] font-extrabold flex items-center justify-center">
@@ -121,15 +121,15 @@
         </div>
 
         <span class="text-xs font-semibold text-[#147578] bg-[#e8f6f6] px-3 py-1 rounded-full">
-          Portal de Acesso
+          Portal do Viajante
         </span>
       </div>
 
-      <!-- Bloco Central do Formulário -->
-      <div class="w-full max-w-md mx-auto my-auto py-8 space-y-6">
+      <!-- Bloco Central -->
+      <div class="w-full max-w-md mx-auto my-auto py-6 space-y-5">
         
         <!-- Banner Visual Compacto no Mobile -->
-        <div class="lg:hidden relative h-36 rounded-xl overflow-hidden shadow-sm">
+        <div class="lg:hidden relative h-32 rounded-xl overflow-hidden shadow-sm">
           <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80"
                alt="HospedaSync"
                class="w-full h-full object-cover" />
@@ -140,43 +140,54 @@
           </div>
         </div>
 
-        <div class="space-y-1.5">
-          <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+        <!-- Seletor de Modo: Entrar / Cadastrar -->
+        <div class="grid grid-cols-2 bg-[#f4f8f8] p-1 rounded-lg border border-gray-200">
+          <button type="button" id="tab-btn-login" onclick="switchAuthMode('login')"
+                  class="py-2 text-xs font-bold rounded-md bg-white text-[#147578] shadow-xs transition">
+            Entrar
+          </button>
+          <button type="button" id="tab-btn-register" onclick="switchAuthMode('register')"
+                  class="py-2 text-xs font-semibold rounded-md text-gray-500 hover:text-gray-800 transition">
+            Criar Conta
+          </button>
+        </div>
+
+        <!-- Título Dinâmico -->
+        <div class="space-y-1">
+          <h2 id="auth-heading" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
             Bem-vindo de volta
           </h2>
-          <p class="text-xs sm:text-sm text-gray-500">
-            Entre com suas credenciais para gerenciar suas reservas e alertas de tarifas.
+          <p id="auth-subheading" class="text-xs sm:text-sm text-gray-500">
+            Entre com sua conta para gerenciar suas reservas e alertas de tarifas.
           </p>
         </div>
 
-        <!-- Alerta de Erro (Coral #FA8F8F) -->
-        <div id="login-error" class="hidden bg-[#FA8F8F]/20 border border-[#FA8F8F] text-[#9b2c2c] px-4 py-3 rounded-lg text-xs font-medium">
-          Usuário ou senha inválidos. Tente novamente.
-        </div>
+        <!-- Feedback de Erro / Sucesso -->
+        <div id="auth-feedback" class="hidden px-4 py-3 rounded-lg text-xs font-medium"></div>
 
-        <!-- Formulário -->
-        <form onsubmit="handleLogin(event)" class="space-y-4">
+        <!-- ======================================================= -->
+        <!-- FORMULÁRIO 1: LOGIN                                     -->
+        <!-- ======================================================= -->
+        <form id="form-login" onsubmit="handleLogin(event)" class="space-y-4">
           <div>
-            <label for="username" class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
+            <label for="login-username" class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1.5">
               Usuário
             </label>
-            <div class="relative">
-              <input type="text" id="username" required autocomplete="username" placeholder="Digite seu usuário (ex: cliente)"
-                     class="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm text-gray-900 bg-[#f9fcfc] focus:bg-white focus:outline-none focus:border-[#1C969A] focus:ring-2 focus:ring-[#1C969A]/20 transition" />
-            </div>
+            <input type="text" id="login-username" required autocomplete="username" placeholder="Digite seu usuário"
+                   class="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm text-gray-900 bg-[#f9fcfc] focus:bg-white focus:outline-none focus:border-[#1C969A] focus:ring-2 focus:ring-[#1C969A]/20 transition" />
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label for="password" class="block text-xs font-bold text-gray-700 uppercase tracking-wide">
+              <label for="login-password" class="block text-xs font-bold text-gray-700 uppercase tracking-wide">
                 Senha
               </label>
-              <button type="button" onclick="togglePasswordVisibility()" id="toggle-pass-btn"
+              <button type="button" onclick="togglePasswordVisibility('login-password', this)"
                       class="text-[11px] font-semibold text-[#1C969A] hover:text-[#147578]">
                 Mostrar senha
               </button>
             </div>
-            <input type="password" id="password" required autocomplete="current-password" placeholder="••••••••"
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••"
                    class="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm text-gray-900 bg-[#f9fcfc] focus:bg-white focus:outline-none focus:border-[#1C969A] focus:ring-2 focus:ring-[#1C969A]/20 transition" />
           </div>
 
@@ -185,41 +196,91 @@
               <input type="checkbox" checked class="w-4 h-4 rounded accent-[#1C969A]" />
               <span>Manter sessão ativa</span>
             </label>
-            <span class="text-gray-400 font-mono text-[11px]">JWT Auth</span>
+            <button type="button" onclick="switchAuthMode('register')" class="text-[#1C969A] hover:underline font-semibold">
+              Não tem conta? Cadastre-se
+            </button>
           </div>
 
-          <button type="submit" id="btn-submit"
+          <button type="submit" id="btn-login-submit"
                   class="w-full bg-[#1C969A] hover:bg-[#147578] text-white font-bold text-sm py-3 px-4 rounded-lg transition shadow-md flex items-center justify-center gap-2">
             <span>Entrar na Plataforma</span>
             <span>→</span>
           </button>
-        </form>
 
-        <!-- Atalhos de Demonstração (Cliente vs Admin) -->
-        <div class="pt-3 border-t border-gray-100 space-y-2.5">
-          <span class="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-            Acesso rápido para demonstração:
-          </span>
-          <div class="grid grid-cols-2 gap-2.5">
+          <!-- Acesso Rápido (Somente Cliente) -->
+          <div class="pt-3 border-t border-gray-100 space-y-2">
+            <span class="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
+              Acesso rápido de demonstração:
+            </span>
             <button type="button" onclick="fillDemoCredentials('cliente', 'cliente123')"
-                    class="flex items-center justify-between bg-[#f4f8f8] hover:bg-[#e8f6f6] border border-gray-200 hover:border-[#1C969A] rounded-lg px-3 py-2 text-left transition">
+                    class="w-full flex items-center justify-between bg-[#f4f8f8] hover:bg-[#e8f6f6] border border-gray-200 hover:border-[#1C969A] rounded-lg px-3.5 py-2.5 text-left transition">
               <div>
-                <span class="block text-xs font-bold text-[#147578]">Perfil Cliente</span>
-                <span class="block text-[10px] text-gray-500 font-mono">cliente / cliente123</span>
+                <span class="block text-xs font-bold text-[#147578]">Conta Demonstração (Viajante)</span>
+                <span class="block text-[11px] text-gray-500 font-mono">cliente / cliente123</span>
               </div>
-              <span class="w-2 h-2 rounded-full bg-[#8EC657]"></span>
-            </button>
-
-            <button type="button" onclick="fillDemoCredentials('admin', 'admin123')"
-                    class="flex items-center justify-between bg-[#f4f8f8] hover:bg-[#fef8eb] border border-gray-200 hover:border-[#FBC663] rounded-lg px-3 py-2 text-left transition">
-              <div>
-                <span class="block text-xs font-bold text-gray-800">Perfil Admin</span>
-                <span class="block text-[10px] text-gray-500 font-mono">admin / admin123</span>
-              </div>
-              <span class="w-2 h-2 rounded-full bg-[#FBC663]"></span>
+              <span class="text-[11px] font-semibold text-[#1C969A]">Preencher →</span>
             </button>
           </div>
-        </div>
+        </form>
+
+        <!-- ======================================================= -->
+        <!-- FORMULÁRIO 2: CADASTRO DE NOVO USUÁRIO                  -->
+        <!-- ======================================================= -->
+        <form id="form-register" onsubmit="handleRegister(event)" class="hidden space-y-3.5">
+          <div>
+            <label for="reg-fullname" class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+              Nome Completo
+            </label>
+            <input type="text" id="reg-fullname" required placeholder="Ex: Rafael Monteiro"
+                   class="w-full border border-gray-300 rounded-lg px-3.5 py-2 text-sm text-gray-900 bg-[#f9fcfc] focus:bg-white focus:outline-none focus:border-[#1C969A] focus:ring-2 focus:ring-[#1C969A]/20 transition" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="reg-username" class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+                Usuário de Acesso
+              </label>
+              <input type="text" id="reg-username" required placeholder="Ex: rafael.m"
+                     class="w-full border border-gray-300 rounded-lg px-3.5 py-2 text-sm text-gray-900 bg-[#f9fcfc] focus:bg-white focus:outline-none focus:border-[#1C969A] focus:ring-2 focus:ring-[#1C969A]/20 transition" />
+            </div>
+
+            <div>
+              <label for="reg-email" class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-1">
+                E-mail
+              </label>
+              <input type="email" id="reg-email" required placeholder="rafael@exemplo.com"
+                     class="w-full border border-gray-300 rounded-lg px-3.5 py-2 text-sm text-gray-900 bg-[#f9fcfc] focus:bg-white focus:outline-none focus:border-[#1C969A] focus:ring-2 focus:ring-[#1C969A]/20 transition" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="reg-password" class="block text-xs font-bold text-gray-700 uppercase tracking-wide">
+                Crie uma Senha
+              </label>
+              <button type="button" onclick="togglePasswordVisibility('reg-password', this)"
+                      class="text-[11px] font-semibold text-[#1C969A] hover:text-[#147578]">
+                Mostrar senha
+              </button>
+            </div>
+            <input type="password" id="reg-password" required minlength="4" placeholder="Mínimo 4 caracteres"
+                   class="w-full border border-gray-300 rounded-lg px-3.5 py-2 text-sm text-gray-900 bg-[#f9fcfc] focus:bg-white focus:outline-none focus:border-[#1C969A] focus:ring-2 focus:ring-[#1C969A]/20 transition" />
+          </div>
+
+          <button type="submit" id="btn-register-submit"
+                  class="w-full bg-[#1C969A] hover:bg-[#147578] text-white font-bold text-sm py-3 px-4 rounded-lg transition shadow-md flex items-center justify-center gap-2">
+            <span>Concluir Cadastro e Entrar</span>
+            <span>→</span>
+          </button>
+
+          <p class="text-center text-xs text-gray-500 pt-1">
+            Já possui uma conta?
+            <button type="button" onclick="switchAuthMode('login')" class="text-[#1C969A] font-bold hover:underline">
+              Fazer login
+            </button>
+          </p>
+        </form>
+
       </div>
 
       <!-- Rodapé Direito -->
@@ -239,7 +300,7 @@
         image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1400&q=85",
         tag: "Poços de Caldas, MG",
         title: "A tarifa ideal para sua próxima viagem, no momento certo.",
-        subtitle: "Nossos workers monitoram diárias em tempo real em todo o país e avisam você assim que o hotel escolhido atinge o preço desejado.",
+        subtitle: "Nossos coletores monitoram diárias em tempo real em todo o país e avisam você assim que o hotel escolhido atinge o preço desejado.",
         credit: "Palace Hotel · Poços de Caldas, MG"
       },
       {
@@ -277,11 +338,9 @@
 
       SLIDES.forEach((_, i) => {
         const dot = document.getElementById(`dot-${i}`);
-        if (i === index) {
-          dot.className = "w-8 h-2 rounded-full bg-[#FBC663] transition-all";
-        } else {
-          dot.className = "w-2.5 h-2 rounded-full bg-white/40 hover:bg-white/70 transition-all";
-        }
+        dot.className = i === index
+          ? "w-8 h-2 rounded-full bg-[#FBC663] transition-all"
+          : "w-2.5 h-2 rounded-full bg-white/40 hover:bg-white/70 transition-all";
       });
     }
 
@@ -290,11 +349,51 @@
     }, 6500);
 
     // =========================================================
-    // INTERAÇÕES E AUTENTICAÇÃO
+    // ALTERNÂNCIA ENTRE LOGIN E CADASTRO
     // =========================================================
-    function togglePasswordVisibility() {
-      const input = document.getElementById("password");
-      const btn = document.getElementById("toggle-pass-btn");
+    function switchAuthMode(mode) {
+      const loginForm = document.getElementById("form-login");
+      const registerForm = document.getElementById("form-register");
+      const btnLoginTab = document.getElementById("tab-btn-login");
+      const btnRegTab = document.getElementById("tab-btn-register");
+      const heading = document.getElementById("auth-heading");
+      const subheading = document.getElementById("auth-subheading");
+      const feedback = document.getElementById("auth-feedback");
+
+      feedback.classList.add("hidden");
+
+      if (mode === "register") {
+        loginForm.classList.add("hidden");
+        registerForm.classList.remove("hidden");
+
+        btnRegTab.className = "py-2 text-xs font-bold rounded-md bg-white text-[#147578] shadow-xs transition";
+        btnLoginTab.className = "py-2 text-xs font-semibold rounded-md text-gray-500 hover:text-gray-800 transition";
+
+        heading.innerText = "Crie sua conta grátis";
+        subheading.innerText = "Cadastre-se para salvar reservas e receber alertas de queda de preço.";
+      } else {
+        registerForm.classList.add("hidden");
+        loginForm.classList.remove("hidden");
+
+        btnLoginTab.className = "py-2 text-xs font-bold rounded-md bg-white text-[#147578] shadow-xs transition";
+        btnRegTab.className = "py-2 text-xs font-semibold rounded-md text-gray-500 hover:text-gray-800 transition";
+
+        heading.innerText = "Bem-vindo de volta";
+        subheading.innerText = "Entre com sua conta para gerenciar suas reservas e alertas de tarifas.";
+      }
+    }
+
+    function showFeedback(message, isError = true) {
+      const box = document.getElementById("auth-feedback");
+      box.innerText = message;
+      box.className = isError
+        ? "bg-[#FA8F8F]/20 border border-[#FA8F8F] text-[#9b2c2c] px-4 py-3 rounded-lg text-xs font-medium"
+        : "bg-[#8EC657]/25 border border-[#8EC657] text-[#1a1a1a] px-4 py-3 rounded-lg text-xs font-semibold";
+      box.classList.remove("hidden");
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
       if (input.type === "password") {
         input.type = "text";
         btn.innerText = "Ocultar senha";
@@ -305,19 +404,83 @@
     }
 
     function fillDemoCredentials(user, pass) {
-      document.getElementById("username").value = user;
-      document.getElementById("password").value = pass;
-      document.getElementById("login-error").classList.add("hidden");
+      document.getElementById("login-username").value = user;
+      document.getElementById("login-password").value = pass;
+      document.getElementById("auth-feedback").classList.add("hidden");
     }
 
+    // =========================================================
+    // HANDLER DE CADASTRO (API + FALLBACK LOCAL)
+    // =========================================================
+    async function handleRegister(e) {
+      e.preventDefault();
+      const fullName = document.getElementById("reg-fullname").value.trim();
+      const username = document.getElementById("reg-username").value.trim();
+      const email = document.getElementById("reg-email").value.trim();
+      const password = document.getElementById("reg-password").value;
+      const submitBtn = document.getElementById("btn-register-submit");
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Criando conta...</span>`;
+
+      try {
+        const res = await fetch("/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            full_name: fullName,
+            username,
+            email,
+            password,
+            role: "CLIENTE"
+          })
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          localStorage.setItem("hospeda_token", data.access_token || data.token || "jwt-hospedasync-registered");
+          localStorage.setItem("hospeda_user", JSON.stringify({
+            username: fullName || username,
+            email,
+            role: "VIAJANTE"
+          }));
+          window.location.replace("/");
+          return;
+        }
+        throw new Error("fallback_register");
+      } catch {
+        // Salva no registro local para permitir login futuro também
+        const localUsers = JSON.parse(localStorage.getItem("hospedasync_registered_users") || "[]");
+        if (localUsers.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+          showFeedback("Este nome de usuário já está em uso. Escolha outro.", true);
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = `<span>Concluir Cadastro e Entrar</span><span>→</span>`;
+          return;
+        }
+
+        localUsers.push({ fullName, username, email, password });
+        localStorage.setItem("hospedasync_registered_users", JSON.stringify(localUsers));
+
+        localStorage.setItem("hospeda_token", "local-session-token");
+        localStorage.setItem("hospeda_user", JSON.stringify({
+          username: fullName || username,
+          email,
+          role: "VIAJANTE"
+        }));
+        window.location.replace("/");
+      }
+    }
+
+    // =========================================================
+    // HANDLER DE LOGIN (API + CONTAS CADASTRADAS LOCAIS)
+    // =========================================================
     async function handleLogin(e) {
       e.preventDefault();
-      const username = document.getElementById("username").value.trim();
-      const password = document.getElementById("password").value;
-      const errorBox = document.getElementById("login-error");
-      const submitBtn = document.getElementById("btn-submit");
+      const username = document.getElementById("login-username").value.trim();
+      const password = document.getElementById("login-password").value;
+      const submitBtn = document.getElementById("btn-login-submit");
 
-      errorBox.classList.add("hidden");
+      document.getElementById("auth-feedback").classList.add("hidden");
       submitBtn.disabled = true;
       submitBtn.innerHTML = `<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Autenticando...</span>`;
 
@@ -333,7 +496,7 @@
           localStorage.setItem("hospeda_token", data.access_token || data.token || "jwt-hospedasync-active");
           localStorage.setItem("hospeda_user", JSON.stringify({
             username: data.username || username,
-            role: data.role || (username.toLowerCase() === "admin" ? "ADMIN" : "CLIENTE")
+            role: "VIAJANTE"
           }));
           window.location.replace("/");
           return;
@@ -343,24 +506,37 @@
           throw new Error("invalid_credentials");
         }
 
-        throw new Error("fallback");
+        throw new Error("fallback_login");
       } catch (err) {
+        const localUsers = JSON.parse(localStorage.getItem("hospedasync_registered_users") || "[]");
+        const matchedLocal = localUsers.find(
+          u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
+        );
+
+        if (matchedLocal) {
+          localStorage.setItem("hospeda_token", "local-session-token");
+          localStorage.setItem("hospeda_user", JSON.stringify({
+            username: matchedLocal.fullName || matchedLocal.username,
+            email: matchedLocal.email,
+            role: "VIAJANTE"
+          }));
+          window.location.replace("/");
+          return;
+        }
+
         if (err.message === "invalid_credentials") {
-          errorBox.innerText = "Usuário ou senha incorretos. Verifique suas credenciais.";
-          errorBox.classList.remove("hidden");
+          showFeedback("Usuário ou senha incorretos. Verifique seus dados ou crie uma conta.", true);
           submitBtn.disabled = false;
           submitBtn.innerHTML = `<span>Entrar na Plataforma</span><span>→</span>`;
           return;
         }
 
-        // Fallback caso o endpoint /auth/login esteja offline no ambiente local
         if (username.length > 0 && password.length > 0) {
-          const role = username.toLowerCase() === "admin" ? "ADMIN" : "CLIENTE";
           localStorage.setItem("hospeda_token", "local-session-token");
-          localStorage.setItem("hospeda_user", JSON.stringify({ username, role }));
+          localStorage.setItem("hospeda_user", JSON.stringify({ username, role: "VIAJANTE" }));
           window.location.replace("/");
         } else {
-          errorBox.classList.remove("hidden");
+          showFeedback("Preencha usuário e senha válidos.", true);
           submitBtn.disabled = false;
           submitBtn.innerHTML = `<span>Entrar na Plataforma</span><span>→</span>`;
         }

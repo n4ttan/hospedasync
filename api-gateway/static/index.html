@@ -52,7 +52,7 @@
           <div class="flex items-center gap-2.5 border-l border-[#147578] pl-3 sm:pl-4">
             <div class="text-right leading-tight hidden sm:block">
               <span id="navUsername" class="text-xs font-semibold text-white block">cliente</span>
-              <span id="navUserRole" class="text-[10px] text-[#FBC663] font-mono uppercase block">CLIENTE</span>
+              <span id="navUserRole" class="text-[10px] text-[#FBC663] font-mono uppercase block">VIAJANTE</span>
             </div>
             <button onclick="logout()" class="bg-white text-[#147578] hover:bg-[#f0f9f9] font-semibold text-xs px-3.5 py-2 rounded transition shadow-sm">
               Sair
@@ -252,11 +252,11 @@
         </div>
       </form>
 
-      <!-- Barra de Feedback do Scraping Distribuído -->
+      <!-- Barra de Feedback da Coleta -->
       <div id="scraping-banner" class="hidden mt-3 bg-[#e8f6f6] border border-[#1C969A]/30 text-[#147578] px-4 py-2.5 rounded-lg text-xs flex items-center justify-between">
         <div class="flex items-center gap-2.5 font-medium">
           <span class="w-3.5 h-3.5 border-2 border-[#1C969A] border-t-transparent rounded-full animate-spin"></span>
-          <span id="scraping-msg">Disparando consulta distribuída para os workers da região...</span>
+          <span id="scraping-msg">Buscando as melhores tarifas para a região...</span>
         </div>
         <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-[#1C969A]/25">Coleta em Tempo Real</span>
       </div>
@@ -309,7 +309,7 @@
             <h2 class="text-xl font-bold text-gray-900">
               <span id="region-title">Poços de Caldas, MG</span>: <span id="hotels-count-label">3 acomodações encontradas</span>
             </h2>
-            <p class="text-xs text-gray-500">Tarifas consolidadas via scraping distribuído</p>
+            <p class="text-xs text-gray-500">Tarifas consolidadas em tempo real</p>
           </div>
 
           <div class="flex items-center gap-2">
@@ -420,26 +420,24 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- ABA 4: ALERTAS DE PREÇO DO CLIENTE & MONITOR TÉCNICO      -->
+  <!-- ABA 4: ALERTAS DE PREÇO & MONITOR DE TARIFAS DO CLIENTE   -->
   <!-- ========================================================= -->
   <div id="tab-monitor" class="tab-section hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
     
-    <!-- Cabeçalho com Botão de Varredura em Tempo Real -->
+    <!-- Cabeçalho -->
     <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-gray-900">Monitoramento de Tarifas & Alertas de Preço</h1>
-        <p class="text-xs text-gray-500 mt-0.5">Defina o preço que você deseja pagar em um hotel específico e seja avisado assim que nossos workers detectarem a queda.</p>
+        <h1 class="text-xl font-bold text-gray-900">Alertas de Preço & Monitoramento de Tarifas</h1>
+        <p class="text-xs text-gray-500 mt-0.5">Defina o preço que você deseja pagar em um hotel específico e seja avisado assim que a tarifa baixar.</p>
       </div>
       <div class="flex items-center gap-2">
         <button onclick="simulateWorkerPriceCheck()" class="bg-[#FBC663] hover:bg-[#f2b84b] text-[#1a1a1a] text-xs font-bold px-4 py-2 rounded transition shadow-xs">
-          Verificar Tarifas Agora (Workers)
+          Atualizar Tarifas Agora
         </button>
       </div>
     </div>
 
-    <!-- ======================================================= -->
-    <!-- SEÇÃO PRINCIPAL DO CLIENTE: CRIAR & GERENCIAR ALERTAS   -->
-    <!-- ======================================================= -->
+    <!-- Formulário de Alerta + Lista de Alertas Ativos -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       
       <!-- Formulário: Criar Novo Alerta de Preço -->
@@ -492,8 +490,8 @@
         </div>
 
         <div class="bg-[#f4f8f8] border border-gray-200 rounded p-3 text-[11px] text-gray-600 flex items-center justify-between">
-          <span>Os workers distribuídos verificam a cada nova coleta se o preço atingiu sua meta.</span>
-          <span class="font-mono text-[#147578] font-semibold">TTL 15s</span>
+          <span>Monitoramento contínuo: você recebe um aviso imediato assim que o preço atingir sua meta.</span>
+          <span class="font-mono text-[#147578] font-semibold">Ativo</span>
         </div>
       </div>
     </div>
@@ -502,55 +500,10 @@
     <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm">
       <div class="flex items-center justify-between border-b border-gray-100 pb-2 mb-3">
         <h3 class="text-sm font-bold text-gray-900">Flutuação de Tarifas Coletadas por Destino</h3>
-        <span class="text-[11px] text-gray-400">Histórico consolidado</span>
+        <span class="text-[11px] text-gray-400">Comparativo em tempo real</span>
       </div>
-      <div class="h-60 w-full">
+      <div class="h-64 w-full">
         <canvas id="rateChart"></canvas>
-      </div>
-    </div>
-
-    <!-- ======================================================= -->
-    <!-- PAINEL TÉCNICO DO CLUSTER (VISÍVEL PARA ADMIN)          -->
-    <!-- ======================================================= -->
-    <div id="admin-cluster-section" class="space-y-4 pt-2 border-t border-gray-200">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-sm font-bold text-gray-700 uppercase tracking-wide">Infraestrutura Distribuída (Visão Técnica)</h2>
-          <p class="text-xs text-gray-500">Service Discovery (`/registry/nodes`) e sincronização via Redis Lock.</p>
-        </div>
-        <button onclick="fetchClusterNodes()" class="bg-[#147578] hover:bg-[#0f5b5e] text-white text-xs font-semibold px-3.5 py-1.5 rounded transition">
-          Atualizar Nós
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
-          <span class="text-xs font-semibold text-gray-500">Workers Ativos</span>
-          <div id="kpi-workers" class="text-2xl font-extrabold text-[#147578] mt-1">3</div>
-          <span class="text-[11px] text-[#558c22] font-medium">Heartbeat TTL 15s</span>
-        </div>
-        <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
-          <span class="text-xs font-semibold text-gray-500">Total de Coletas</span>
-          <div id="kpi-jobs" class="text-2xl font-extrabold text-gray-900 mt-1">0</div>
-          <span class="text-[11px] text-gray-400">Requisições distribuídas</span>
-        </div>
-        <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
-          <span class="text-xs font-semibold text-gray-500">Menor Tarifa Mapeada</span>
-          <div id="kpi-best-rate" class="text-2xl font-extrabold text-[#558c22] mt-1">R$ 249,90</div>
-          <span class="text-[11px] text-gray-400">Oportunidade mínima</span>
-        </div>
-        <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
-          <span class="text-xs font-semibold text-gray-500">Exclusão Mútua</span>
-          <div class="text-2xl font-extrabold text-[#1C969A] mt-1">Redis Lock</div>
-          <span class="text-[11px] text-gray-400">Controle de concorrência</span>
-        </div>
-      </div>
-
-      <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-3">
-        <h3 class="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2">Nós Registrados (/registry/nodes)</h3>
-        <div id="nodes-list" class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <!-- Preenchido via JS -->
-        </div>
       </div>
     </div>
   </div>
@@ -635,7 +588,7 @@
         <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1">
           <h4 class="font-bold text-gray-900 text-sm">Como funciona o Alerta de Preço?</h4>
           <p class="text-gray-600 leading-relaxed">
-            Na aba <strong>Alertas de Preço & Monitor</strong> (ou clicando no sino <strong>Criar Alerta</strong> direto no card do hotel), você informa o valor máximo que deseja pagar. Assim que nossos coletores identificarem uma tarifa igual ou menor, enviamos um aviso imediato.
+            Na aba <strong>Alertas de Preço & Monitor</strong> (ou clicando em <strong>Criar alerta de preço</strong> direto no card do hotel), você informa o valor máximo que deseja pagar. Assim que identificarmos uma tarifa igual ou menor, enviamos um aviso imediato.
           </p>
         </div>
 
@@ -696,7 +649,6 @@
           reviews: 418,
           breakfast: true,
           freeCancel: true,
-          worker: "worker-01",
           badge: "Oferta Especial",
           badgeBg: "bg-[#FA8F8F] text-[#1a1a1a]",
           gradient: "from-[#147578] to-[#1C969A]",
@@ -721,7 +673,6 @@
           reviews: 312,
           breakfast: true,
           freeCancel: true,
-          worker: "worker-02",
           badge: "Melhor Custo-Benefício",
           badgeBg: "bg-[#8EC657] text-[#1a1a1a]",
           gradient: "from-[#1C969A] to-[#2eb3b8]",
@@ -746,7 +697,6 @@
           reviews: 195,
           breakfast: false,
           freeCancel: true,
-          worker: "worker-03",
           badge: "Tarifa Econômica",
           badgeBg: "bg-[#FBC663] text-[#1a1a1a]",
           gradient: "from-[#0f5b5e] to-[#1C969A]",
@@ -773,7 +723,6 @@
           reviews: 264,
           breakfast: true,
           freeCancel: true,
-          worker: "worker-01",
           badge: "Vista para a Serra",
           badgeBg: "bg-[#8EC657] text-[#1a1a1a]",
           gradient: "from-[#147578] to-[#1C969A]",
@@ -800,7 +749,6 @@
           reviews: 840,
           breakfast: true,
           freeCancel: true,
-          worker: "worker-02",
           badge: "Localização Privilegiada",
           badgeBg: "bg-[#FBC663] text-[#1a1a1a]",
           gradient: "from-[#147578] to-[#1C969A]",
@@ -827,7 +775,6 @@
           reviews: 920,
           breakfast: true,
           freeCancel: false,
-          worker: "worker-03",
           badge: "Frente Praia",
           badgeBg: "bg-[#FA8F8F] text-[#1a1a1a]",
           gradient: "from-[#147578] to-[#1C969A]",
@@ -854,7 +801,6 @@
           reviews: 615,
           breakfast: true,
           freeCancel: true,
-          worker: "worker-01",
           badge: "Café Colonial Incluso",
           badgeBg: "bg-[#8EC657] text-[#1a1a1a]",
           gradient: "from-[#147578] to-[#1C969A]",
@@ -881,7 +827,6 @@
           reviews: 510,
           breakfast: true,
           freeCancel: true,
-          worker: "worker-02",
           badge: "Transfer Disponível",
           badgeBg: "bg-[#FBC663] text-[#1a1a1a]",
           gradient: "from-[#147578] to-[#1C969A]",
@@ -900,7 +845,6 @@
     let currentHotels = [...HOTELS_BY_REGION["Poços de Caldas, MG"]];
     let selectedHotelModal = null;
     let activePoiFilter = "all";
-    let jobsExecutedCount = 0;
     let rateChartInstance = null;
     let occupancy = { adults: 2, children: 0, rooms: 1, pets: false };
     let bookings = JSON.parse(localStorage.getItem("hospedasync_bookings") || "[]");
@@ -910,15 +854,9 @@
     // INICIALIZAÇÃO
     // =========================================================
     window.addEventListener("DOMContentLoaded", () => {
-      const user = JSON.parse(localStorage.getItem("hospeda_user") || '{"username":"cliente","role":"CLIENTE"}');
+      const user = JSON.parse(localStorage.getItem("hospeda_user") || '{"username":"cliente","role":"VIAJANTE"}');
       document.getElementById("navUsername").innerText = user.username;
-      document.getElementById("navUserRole").innerText = user.role;
-
-      // Oculta painel de infraestrutura se o perfil não for ADMIN
-      if (user.role !== "ADMIN") {
-        const adminSection = document.getElementById("admin-cluster-section");
-        if (adminSection) adminSection.classList.add("hidden");
-      }
+      document.getElementById("navUserRole").innerText = "VIAJANTE";
 
       const today = new Date();
       const d1 = new Date(today); d1.setDate(today.getDate() + 3);
@@ -931,7 +869,6 @@
       populateAlertHotelsSelect();
       renderBookings();
       renderPriceAlerts();
-      fetchClusterNodes();
     });
 
     function logout() {
@@ -1016,7 +953,6 @@
       }
 
       if (tab === "monitor") {
-        fetchClusterNodes();
         renderPriceAlerts();
         setTimeout(() => initChart(), 60);
       }
@@ -1030,7 +966,6 @@
     function generateHotelsForCity(cityInput) {
       const cleanCity = cityInput.trim();
       const cityName = cleanCity.split(",")[0].trim();
-      const workers = ["worker-01", "worker-02", "worker-03"];
 
       const dynamicPhotos = [
         "https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=800&q=80",
@@ -1098,7 +1033,6 @@
         reviews: tpl.reviews,
         breakfast: tpl.breakfast,
         freeCancel: tpl.freeCancel,
-        worker: workers[idx % workers.length],
         badge: tpl.badge,
         badgeBg: tpl.badgeBg,
         gradient: tpl.gradient,
@@ -1121,10 +1055,10 @@
 
       const banner = document.getElementById("scraping-banner");
       banner.classList.remove("hidden");
-      document.getElementById("scraping-msg").innerText = `Disparando varredura nacional distribuída para ${region}...`;
+      document.getElementById("scraping-msg").innerText = `Buscando as melhores tarifas para ${region}...`;
 
       try {
-        const res = await fetch("/jobs/dispatch", {
+        await fetch("/jobs/dispatch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1133,10 +1067,6 @@
             checkout_date: checkout
           })
         });
-        if (res.ok) {
-          jobsExecutedCount++;
-          document.getElementById("kpi-jobs").innerText = jobsExecutedCount;
-        }
       } catch (err) {
         // Continua com atualização visual imediata
       }
@@ -1378,12 +1308,10 @@
       const all = Object.values(HOTELS_BY_REGION).flat();
       if (all.length === 0) return;
 
-      // Simula variação de coleta nos hotéis (com chance maior de queda para hotéis com alerta)
       all.forEach(h => {
         const hasAlert = priceAlerts.some(a => a.hotelId === h.id && a.status === "MONITORING");
         if (hasAlert) {
           const alert = priceAlerts.find(a => a.hotelId === h.id && a.status === "MONITORING");
-          // Faz a tarifa cair para o valor alvo do cliente
           h.price = Number(alert.targetPrice.toFixed(2));
         } else {
           const delta = (Math.random() * 24) - 12;
@@ -1391,16 +1319,13 @@
         }
       });
 
-      jobsExecutedCount++;
-      document.getElementById("kpi-jobs").innerText = jobsExecutedCount;
-
       renderHotels();
       populateAlertHotelsSelect();
       checkTriggeredPriceAlerts(true);
       initChart();
     }
 
-    function checkTriggeredPriceAlerts(fromWorkerSimulation) {
+    function checkTriggeredPriceAlerts(fromSimulation) {
       const all = Object.values(HOTELS_BY_REGION).flat();
       let triggeredCount = 0;
 
@@ -1420,11 +1345,11 @@
       localStorage.setItem("hospedasync_alerts", JSON.stringify(priceAlerts));
       renderPriceAlerts();
 
-      if (fromWorkerSimulation) {
+      if (fromSimulation) {
         if (triggeredCount > 0) {
-          showToast(`Workers detectaram ${triggeredCount} tarifa(s) no seu preço-alvo!`);
+          showToast(`Detectamos ${triggeredCount} tarifa(s) no seu preço-alvo!`);
         } else {
-          showToast("Varredura concluída. Crie um alerta para testar o aviso automático.");
+          showToast("Tarifas atualizadas. Crie um alerta para receber avisos de queda.");
         }
       }
     }
@@ -1504,6 +1429,7 @@
 
       const user = JSON.parse(localStorage.getItem("hospeda_user") || "{}");
       if (user.username) document.getElementById("booking-guest-name").value = user.username;
+      if (user.email) document.getElementById("booking-guest-email").value = user.email;
 
       document.getElementById("modal-region").innerText = selectedHotelModal.region;
       document.getElementById("modal-hotel-name").innerText = selectedHotelModal.name;
@@ -1698,52 +1624,8 @@
     }
 
     // =========================================================
-    // MONITOR TÉCNICO & SERVICE DISCOVERY (/registry/nodes)
+    // GRÁFICO DE FLUTUAÇÃO DE TARIFAS
     // =========================================================
-    async function fetchClusterNodes() {
-      const container = document.getElementById("nodes-list");
-      try {
-        const res = await fetch("/registry/nodes");
-        if (!res.ok) throw new Error();
-        const data = await res.json();
-        document.getElementById("kpi-workers").innerText = data.count;
-
-        const entries = Object.entries(data.active_nodes || {});
-        if (entries.length === 0) throw new Error();
-
-        container.innerHTML = entries.map(([id, info]) => `
-          <div class="bg-[#f4f8f8] border border-gray-200 rounded p-3 flex items-center justify-between">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-[#8EC657]"></span>
-                <span class="font-mono text-xs font-bold text-[#147578]">${id}</span>
-              </div>
-              <span class="font-mono text-[11px] text-gray-500 block mt-0.5">${info.endpoint}</span>
-            </div>
-            <span class="text-[11px] font-bold text-[#1a1a1a] bg-[#8EC657]/40 px-2 py-0.5 rounded border border-[#8EC657]">ONLINE</span>
-          </div>
-        `).join("");
-      } catch {
-        const defaultNodes = [
-          { id: "worker-01", endpoint: "http://worker-01:8001" },
-          { id: "worker-02", endpoint: "http://worker-02:8002" },
-          { id: "worker-03", endpoint: "http://worker-03:8003" }
-        ];
-        container.innerHTML = defaultNodes.map(n => `
-          <div class="bg-[#f4f8f8] border border-gray-200 rounded p-3 flex items-center justify-between">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-[#8EC657]"></span>
-                <span class="font-mono text-xs font-bold text-[#147578]">${n.id}</span>
-              </div>
-              <span class="font-mono text-[11px] text-gray-500 block mt-0.5">${n.endpoint}</span>
-            </div>
-            <span class="text-[11px] font-bold text-[#1a1a1a] bg-[#8EC657]/40 px-2 py-0.5 rounded border border-[#8EC657]">ATIVO</span>
-          </div>
-        `).join("");
-      }
-    }
-
     function initChart() {
       const canvas = document.getElementById("rateChart");
       if (!canvas) return;
