@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -8,7 +8,12 @@ import os
 import uuid
 import time
 import random
+import json
+import hmac
+import hashlib
+import base64
 from pathlib import Path
+from typing import Optional
 
 from database import init_db, SessionLocal, JobHistory
 from distlock import acquire_lock, release_lock, is_locked, check_connection
@@ -22,6 +27,67 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 ACTIVE_WORKERS = {}
+
+# =========================================================
+# AUTENTICAÇÃO JWT (HMAC-SHA256 NATIVO)
+# =========================================================
+JWT_SECRET = os.getenv("JWT_SECRET", "hospedasync_secret_key_2026")
+
+def hash_password(password: str) -> str:
+    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+
+# Usuários iniciais para demonstração
+USERS_DB = {
+    "admin": {
+        "username": "admin",
+        "password_hash": hash_password("admin123"),
+        "role": "ADMIN"
+    },
+    "cliente": {
+        "username": "cliente",
+        "password_hash": hash_password("cliente123"),
+        "role": "CLIENTE"
+    }
+}
+
+def create_jwt_token(username: str, role: str) -> str:
+    header = base64.urlsafe_b64encode(json.dumps({"alg": "HS256", "typ": "JWT"}).encode()).rstrip(b"=").decode()
+    payload_data = {
+        "sub": username,
+        "role": role,
+        "exp": int(time.time()) + 86400  # 24 horas
+    }
+    payload = base64.urlsafe_b64encode(json.dumps(payload_data).encode()).rstrip(b"=").decode()
+    signing_input = f"{header}.{payload}".encode()
+    signature = base64.urlsafe_b64encode(hmac.new(JWT_SECRET.encode(), signing_input, hashlib.sha256).digest()).rstrip(b"=").decode()
+    return f"{header}.{payload}.{signature}"
+
+def verify_jwt_token(token: str) -> dict:
+    try:
+        parts = token.split(".")
+        if len(parts) != 3:
+            raise ValueError("Token inválido")
+        header, payload, signature = parts
+        signing_input = f"{header}.{payload}".encode()
+        expected_sig = base64.urlsafe_b64encode(hmac.new(JWT_SECRET.encode(), signing_input, hashlib.sha256).digest()).rstrip(b"=").decode()
+        if not hmac.compare_digest(signature, expected_sig):
+            raise ValueError("Assinatura inválida")
+        padded_payload = payload + "=" * ((4 - len(payload) % 4) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded_payload).decode())
+        if data.get("exp", 0) < time.time():
+            raise ValueError("Token expirado")
+        return data
+    except Exception:
+        raise HTTPException(status_code=401, detail="Sessão inválida ou expirada. Faça login novamente.")
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+class RegisterUserRequest(BaseModel):
+    username: str
+    password: str
+    role: str = "CLIENTE"
 
 class RegisterWorkerRequest(BaseModel):
     worker_id: str
@@ -41,7 +107,6 @@ def get_db():
 
 @app.on_event("startup")
 def startup_event():
-    # Inicializa as tabelas no PostgreSQL ao subir o Gateway
     try:
         init_db()
     except Exception as e:
@@ -53,6 +118,53 @@ async def read_index():
     if index_file.exists():
         return FileResponse(str(index_file))
     return {"message": "HospedaSync API Gateway online."}
+
+@app.get("/login")
+async def read_login():
+    login_file = STATIC_DIR / "login.html"
+    if login_file.exists():
+        return FileResponse(str(login_file))
+    raise HTTPException(status_code=404, detail="Página de login não encontrada.")
+
+@app.post("/auth/login")
+def login(req: LoginRequest):
+    user = USERS_DB.get(req.username.lower())
+    if not user or user["password_hash"] != hash_password(req.password):
+        raise HTTPException(status_code=401, detail="Usuário ou senha incorretos.")
+    token = create_jwt_token(user["username"], user["role"])
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {"username": user["username"], "role": user["role"]}
+    }
+
+@app.post("/auth/register")
+def register_user(req: RegisterUserRequest):
+    uname = req.username.lower().strip()
+    if len(uname) < 3:
+        raise HTTPException(status_code=400, detail="O usuário deve ter pelo menos 3 caracteres.")
+    if uname in USERS_DB:
+        raise HTTPException(status_code=409, detail="Este nome de usuário já está em uso.")
+    role = req.role.upper() if req.role.upper() in ["ADMIN", "CLIENTE"] else "CLIENTE"
+    USERS_DB[uname] = {
+        "username": uname,
+        "password_hash": hash_password(req.password),
+        "role": role
+    }
+    token = create_jwt_token(uname, role)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {"username": uname, "role": role}
+    }
+
+@app.get("/auth/me")
+def get_current_user(authorization: Optional[str] = Header(None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Token não fornecido.")
+    token = authorization.split(" ")[1]
+    data = verify_jwt_token(token)
+    return {"username": data["sub"], "role": data["role"]}
 
 @app.get("/health")
 def health():
@@ -66,7 +178,6 @@ def health():
 
 @app.get("/locks/{hotel_name}")
 def get_lock_status(hotel_name: str):
-    """Endpoint de diagnostico: informa se o hotel esta com lock ativo."""
     return {"hotel_name": hotel_name, "locked": is_locked(hotel_name)}
 
 @app.post("/registry/register")
@@ -77,9 +188,14 @@ def register_worker(req: RegisterWorkerRequest):
     }
     return {"status": "REGISTERED", "worker_id": req.worker_id}
 
+@app.get("/registry/nodes")
+def get_registered_nodes():
+    now = time.time()
+    valid_workers = {k: v for k, v in ACTIVE_WORKERS.items() if now - v["last_seen"] < 15}
+    return {"active_nodes": valid_workers, "count": len(valid_workers)}
+
 @app.get("/history")
 def get_history(db: Session = Depends(get_db)):
-    """Retorna o histórico persistido no banco de dados"""
     records = db.query(JobHistory).order_by(JobHistory.created_at.desc()).limit(50).all()
     return records
 
@@ -104,9 +220,6 @@ async def dispatch_job(req: TriggerJobRequest, db: Session = Depends(get_db)):
         "checkout_date": req.checkout_date
     }
 
-    # Exclusao mutua: garante que apenas uma requisicao processe o mesmo
-    # hotel por vez. O owner_id e o job_id, usado tambem para liberar o
-    # lock de forma segura (so quem adquiriu pode liberar).
     if not acquire_lock(req.hotel_name, owner_id=job_id):
         raise HTTPException(
             status_code=409,
@@ -127,7 +240,6 @@ async def dispatch_job(req: TriggerJobRequest, db: Session = Depends(get_db)):
                 detail=f"Falha ao conectar ao Worker ({target_url}): {str(exc)}"
             )
 
-        # Persistência no Banco PostgreSQL
         try:
             db_job = JobHistory(
                 job_id=worker_data["job_id"],
