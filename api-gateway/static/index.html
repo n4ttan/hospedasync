@@ -120,7 +120,7 @@
       <div class="max-w-7xl mx-auto space-y-2">
         <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Encontre sua próxima estadia</h1>
         <p class="text-base sm:text-lg text-[#e0f5f5] font-normal">
-          Compare tarifas coletadas em tempo real em qualquer destino do Brasil, crie alertas de preço e explore os arredores.
+          Compare tarifas coletadas em tempo real em qualquer destino do Brasil, crie alertas de preço e reserve direto na plataforma.
         </p>
       </div>
     </section>
@@ -330,17 +330,22 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- ABA 2: MINHAS RESERVAS                                    -->
+  <!-- ABA 2: MINHAS RESERVAS & CHECKOUT                         -->
   <!-- ========================================================= -->
   <div id="tab-bookings" class="tab-section hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
     <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h1 class="text-2xl font-bold text-gray-900">Minhas Reservas</h1>
-        <p class="text-xs text-gray-500 mt-1">Acompanhe suas hospedagens confirmadas diretamente pelo HospedaSync.</p>
+        <p class="text-xs text-gray-500 mt-1">Gerencie suas hospedagens, finalize pagamentos (PIX, Boleto ou Cartão) e emita seu voucher.</p>
       </div>
-      <button onclick="switchTab('stays')" class="bg-[#1C969A] hover:bg-[#147578] text-white font-semibold px-4 py-2 rounded text-xs transition">
-        + Buscar Nova Hospedagem
-      </button>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button onclick="openQuickBookingFromTab()" class="bg-[#FBC663] hover:bg-[#f2b84b] text-[#1a1a1a] font-bold px-4 py-2 rounded text-xs transition shadow-xs">
+          + Fazer Reserva Agora
+        </button>
+        <button onclick="switchTab('stays')" class="bg-[#1C969A] hover:bg-[#147578] text-white font-semibold px-4 py-2 rounded text-xs transition">
+          Explorar Catálogo
+        </button>
+      </div>
     </div>
 
     <div id="bookings-container" class="space-y-4">
@@ -509,65 +514,165 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- MODAL DE RESERVA & CADASTRO DE ACOMPANHANTES              -->
+  <!-- MODAL DE RESERVA + CHECKOUT (PIX, BOLETO E CARTÃO)        -->
   <!-- ========================================================= -->
   <div id="booking-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-gray-200 max-h-[90vh] overflow-y-auto">
+    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-gray-200 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-gray-200 pb-3">
-        <h3 class="text-lg font-bold text-[#147578]">Confirmar Reserva</h3>
+        <div>
+          <h3 class="text-lg font-bold text-[#147578]">Finalizar Reserva & Pagamento</h3>
+          <span class="text-[11px] text-gray-500">Reserva direta dentro da plataforma HospedaSync</span>
+        </div>
         <button onclick="closeBookingModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
       </div>
 
       <form onsubmit="submitBooking(event)" class="space-y-3.5">
-        <div class="bg-[#e8f6f6] border border-[#1C969A]/30 rounded-lg p-3.5 space-y-1">
-          <span id="modal-region" class="text-[11px] font-semibold text-[#147578] uppercase">Poços de Caldas, MG</span>
-          <h4 id="modal-hotel-name" class="text-base font-bold text-gray-900">Palace Hotel</h4>
-          <div class="text-xs text-gray-600 flex justify-between pt-1">
-            <span id="modal-dates">Check-in até Check-out</span>
-            <span id="modal-nightly" class="font-bold text-gray-900">R$ 430,00 / noite</span>
+        <!-- Seletor de Hotel (aparece quando aberto direto da aba Minhas Reservas) -->
+        <div id="modal-hotel-selector-box" class="hidden">
+          <label class="block text-xs font-semibold text-gray-700 mb-1">Escolha o Hotel</label>
+          <select id="modal-hotel-select" onchange="onModalHotelChange()"
+                  class="w-full border border-gray-300 rounded-md px-3 py-2 text-xs font-semibold text-gray-900 focus:outline-none focus:border-[#1C969A]">
+          </select>
+        </div>
+
+        <!-- Resumo da Hospedagem -->
+        <div class="bg-[#e8f6f6] border border-[#1C969A]/30 rounded-lg p-3.5 flex gap-3 items-center">
+          <img id="modal-hotel-img" src="" alt="Hotel" class="w-16 h-16 rounded-md object-cover shrink-0 bg-[#147578]" />
+          <div class="flex-1 min-w-0">
+            <span id="modal-region" class="text-[10px] font-bold text-[#147578] uppercase block">Poços de Caldas, MG</span>
+            <h4 id="modal-hotel-name" class="text-sm font-bold text-gray-900 truncate">Palace Hotel</h4>
+            <div class="text-[11px] text-gray-600 mt-0.5">
+              <span id="modal-dates">Check-in até Check-out</span> · <span id="modal-nightly" class="font-bold text-gray-900">R$ 430,00 / noite</span>
+            </div>
+            <div id="modal-occupancy-tag" class="text-[11px] font-medium text-[#147578]">
+              2 adultos · 0 crianças · 1 quarto
+            </div>
           </div>
-          <div id="modal-occupancy-tag" class="text-[11px] font-medium text-[#147578] pt-0.5">
-            2 adultos · 0 crianças · 1 quarto
+        </div>
+
+        <!-- Dados do Titular -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">Hóspede Titular</label>
+            <input type="text" id="booking-guest-name" required placeholder="Ex: Rafael Monteiro"
+                   class="w-full border border-gray-300 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-[#1C969A]" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">E-mail para Voucher</label>
+            <input type="email" id="booking-guest-email" required placeholder="rafael@exemplo.com"
+                   class="w-full border border-gray-300 rounded-md px-3 py-2 text-xs focus:outline-none focus:border-[#1C969A]" />
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-gray-700 mb-1">Hóspede Titular (Responsável)</label>
-          <input type="text" id="booking-guest-name" required placeholder="Ex: Rafael Monteiro"
-                 class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1C969A]" />
+        <div id="companions-wrapper" class="hidden space-y-2">
+          <label class="block text-xs font-semibold text-gray-700">Acompanhantes (Opcional):</label>
+          <div id="companions-inputs" class="space-y-1.5 max-h-28 overflow-y-auto pr-1"></div>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-gray-700 mb-1">E-mail para Confirmação</label>
-          <input type="email" id="booking-guest-email" required placeholder="rafael@exemplo.com"
-                 class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1C969A]" />
-        </div>
-
-        <div id="companions-wrapper" class="hidden space-y-2 pt-1">
-          <div class="flex items-center justify-between">
-            <label class="block text-xs font-semibold text-gray-700">Acompanhantes da Reserva:</label>
-            <span class="text-[10px] text-gray-400">Opcional</span>
+        <!-- SELETOR DE FORMA DE PAGAMENTO -->
+        <div class="space-y-2.5 pt-1 border-t border-gray-100">
+          <label class="block text-xs font-bold text-gray-800 uppercase tracking-wide">Forma de Pagamento</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="pay-tab-pix" onclick="selectPaymentMethod('PIX')"
+                    class="pay-method-btn py-2 px-2 rounded-lg border-2 border-[#1C969A] bg-[#e8f6f6] text-[#147578] font-bold text-xs text-center transition">
+              PIX Instantâneo
+            </button>
+            <button type="button" id="pay-tab-card" onclick="selectPaymentMethod('CARTAO')"
+                    class="pay-method-btn py-2 px-2 rounded-lg border border-gray-300 bg-white text-gray-700 font-semibold text-xs text-center hover:bg-gray-50 transition">
+              Cartão Crédito
+            </button>
+            <button type="button" id="pay-tab-boleto" onclick="selectPaymentMethod('BOLETO')"
+                    class="pay-method-btn py-2 px-2 rounded-lg border border-gray-300 bg-white text-gray-700 font-semibold text-xs text-center hover:bg-gray-50 transition">
+              Boleto Bancário
+            </button>
           </div>
-          <div id="companions-inputs" class="space-y-2 max-h-36 overflow-y-auto pr-1"></div>
+
+          <!-- Painel PIX -->
+          <div id="pay-panel-PIX" class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-[#147578]">Aprovação Imediata · 5% de desconto aplicado</span>
+              <span class="text-[10px] font-mono bg-[#8EC657] text-[#1a1a1a] font-bold px-2 py-0.5 rounded">PIX</span>
+            </div>
+            <p class="text-[11px] text-gray-600">
+              Ao confirmar, geraremos o QR Code e o código PIX Copia e Cola para você concluir o pagamento na hora.
+            </p>
+          </div>
+
+          <!-- Painel Cartão de Crédito -->
+          <div id="pay-panel-CARTAO" class="hidden bg-[#f4f8f8] border border-gray-200 rounded-lg p-3 space-y-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-gray-700 mb-1">Número do Cartão</label>
+              <input type="text" id="card-number" maxlength="19" placeholder="4532 •••• •••• 8891"
+                     class="w-full bg-white border border-gray-300 rounded px-3 py-1.5 text-xs font-mono focus:outline-none focus:border-[#1C969A]" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-700 mb-1">Validade</label>
+                <input type="text" id="card-expiry" maxlength="5" placeholder="08/29"
+                       class="w-full bg-white border border-gray-300 rounded px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#1C969A]" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-700 mb-1">CVV</label>
+                <input type="text" id="card-cvv" maxlength="4" placeholder="123"
+                       class="w-full bg-white border border-gray-300 rounded px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-[#1C969A]" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-gray-700 mb-1">Parcelas</label>
+                <select id="card-installments" class="w-full bg-white border border-gray-300 rounded px-2 py-1.5 text-xs focus:outline-none focus:border-[#1C969A]">
+                  <option value="1">1x sem juros</option>
+                  <option value="2">2x sem juros</option>
+                  <option value="3">3x sem juros</option>
+                  <option value="6">6x sem juros</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Painel Boleto -->
+          <div id="pay-panel-BOLETO" class="hidden bg-[#f4f8f8] border border-gray-200 rounded-lg p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-gray-800">Boleto Registrado HospedaSync</span>
+              <span class="text-[10px] font-mono bg-[#FBC663] text-[#1a1a1a] font-bold px-2 py-0.5 rounded">Vence em 2 dias</span>
+            </div>
+            <p class="text-[11px] text-gray-600">
+              A reserva fica pré-reservada e você poderá copiar a linha digitável ou simular a compensação bancária na aba Minhas Reservas.
+            </p>
+          </div>
         </div>
 
+        <!-- Total -->
         <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 flex items-center justify-between">
           <div>
             <span class="text-xs text-gray-600 block">Total (<span id="modal-nights">2</span> diárias · <span id="modal-rooms-count">1</span> quarto):</span>
-            <span class="text-[10px] text-gray-400">Impostos e taxas inclusos</span>
+            <span id="modal-discount-note" class="text-[10px] font-semibold text-[#558c22]">Desconto de 5% no PIX aplicado</span>
           </div>
-          <span id="modal-total" class="text-xl font-extrabold text-[#147578]">R$ 860,00</span>
+          <span id="modal-total" class="text-xl font-extrabold text-[#147578]">R$ 817,00</span>
         </div>
 
         <div class="flex gap-3 pt-1">
           <button type="button" onclick="closeBookingModal()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 rounded text-xs transition">
             Cancelar
           </button>
-          <button type="submit" class="flex-1 bg-[#1C969A] hover:bg-[#147578] text-white font-bold py-2.5 rounded text-xs transition shadow">
-            Confirmar Reserva
+          <button type="submit" id="btn-confirm-booking" class="flex-1 bg-[#1C969A] hover:bg-[#147578] text-white font-bold py-2.5 rounded text-xs transition shadow">
+            Gerar QR Code PIX
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL DE PAGAMENTO SIMULADO / VOUCHER DA RESERVA          -->
+  <!-- ========================================================= -->
+  <div id="payment-voucher-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-gray-200">
+      <div class="flex items-center justify-between border-b border-gray-200 pb-3">
+        <h3 id="pv-modal-title" class="text-base font-bold text-[#147578]">Pagamento & Comprovante</h3>
+        <button onclick="closePaymentVoucherModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
+      </div>
+      <div id="pv-modal-body" class="space-y-4 text-xs">
+        <!-- Preenchido dinamicamente -->
+      </div>
     </div>
   </div>
 
@@ -593,9 +698,9 @@
         </div>
 
         <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1">
-          <h4 class="font-bold text-gray-900 text-sm">Como adicionar acompanhantes na minha reserva?</h4>
+          <h4 class="font-bold text-gray-900 text-sm">Como funciona o Pagamento e Voucher?</h4>
           <p class="text-gray-600 leading-relaxed">
-            Clique no campo <strong>Ocupação & Acompanhantes</strong> na barra de pesquisa para ajustar a quantidade de adultos, crianças, quartos ou pets. Ao clicar em <strong>Reservar agora</strong>, você poderá informar o nome de cada acompanhante.
+            Você pode reservar qualquer hotel pagando via <strong>PIX</strong> (com 5% de desconto e simulação de leitura do QR Code), <strong>Cartão de Crédito</strong> (aprovação instantânea) ou <strong>Boleto Bancário</strong>, gerenciando tudo na aba <strong>Minhas Reservas</strong>.
           </p>
         </div>
 
@@ -844,6 +949,7 @@
 
     let currentHotels = [...HOTELS_BY_REGION["Poços de Caldas, MG"]];
     let selectedHotelModal = null;
+    let selectedPaymentMethod = "PIX";
     let activePoiFilter = "all";
     let rateChartInstance = null;
     let occupancy = { adults: 2, children: 0, rooms: 1, pets: false };
@@ -1415,22 +1521,49 @@
     }
 
     // =========================================================
-    // RESERVAS & ACOMPANHANTES DENTRO DO SISTEMA
+    // RESERVAS & CHECKOUT SIMULADO (PIX, BOLETO, CARTÃO)
     // =========================================================
-    function openBookingModal(hotelId) {
+    function openQuickBookingFromTab() {
       const all = Object.values(HOTELS_BY_REGION).flat();
-      selectedHotelModal = all.find(h => h.id === hotelId);
+      if (all.length === 0) return;
+
+      const selectBox = document.getElementById("modal-hotel-selector-box");
+      const selectEl = document.getElementById("modal-hotel-select");
+      selectBox.classList.remove("hidden");
+      selectEl.innerHTML = all.map(h =>
+        `<option value="${h.id}">${h.name} — ${h.region} (R$ ${h.price.toFixed(2).replace(".", ",")}/noite)</option>`
+      ).join("");
+
+      openBookingModal(all[0].id, true);
+    }
+
+    function onModalHotelChange() {
+      const id = document.getElementById("modal-hotel-select").value;
+      openBookingModal(id, true);
+    }
+
+    function openBookingModal(hotelId, keepSelector = false) {
+      const all = Object.values(HOTELS_BY_REGION).flat();
+      selectedHotelModal = all.find(h => h.id === hotelId) || all[0];
       if (!selectedHotelModal) return;
+
+      if (!keepSelector) {
+        document.getElementById("modal-hotel-selector-box").classList.add("hidden");
+      }
 
       const checkin = document.getElementById("search-checkin").value;
       const checkout = document.getElementById("search-checkout").value;
       const nights = getNightsCount();
-      const total = selectedHotelModal.price * nights * occupancy.rooms;
 
       const user = JSON.parse(localStorage.getItem("hospeda_user") || "{}");
-      if (user.username) document.getElementById("booking-guest-name").value = user.username;
-      if (user.email) document.getElementById("booking-guest-email").value = user.email;
+      if (user.username && !document.getElementById("booking-guest-name").value) {
+        document.getElementById("booking-guest-name").value = user.username;
+      }
+      if (user.email && !document.getElementById("booking-guest-email").value) {
+        document.getElementById("booking-guest-email").value = user.email;
+      }
 
+      document.getElementById("modal-hotel-img").src = selectedHotelModal.image;
       document.getElementById("modal-region").innerText = selectedHotelModal.region;
       document.getElementById("modal-hotel-name").innerText = selectedHotelModal.name;
       document.getElementById("modal-dates").innerText = `${checkin} até ${checkout}`;
@@ -1438,7 +1571,6 @@
       document.getElementById("modal-occupancy-tag").innerText = getOccupancyText();
       document.getElementById("modal-nights").innerText = nights;
       document.getElementById("modal-rooms-count").innerText = occupancy.rooms;
-      document.getElementById("modal-total").innerText = `R$ ${total.toFixed(2).replace(".", ",")}`;
 
       const totalCompanions = (occupancy.adults + occupancy.children) - 1;
       const compWrapper = document.getElementById("companions-wrapper");
@@ -1455,7 +1587,42 @@
         compInputs.innerHTML = "";
       }
 
+      selectPaymentMethod(selectedPaymentMethod);
       document.getElementById("booking-modal").classList.remove("hidden");
+    }
+
+    function selectPaymentMethod(method) {
+      selectedPaymentMethod = method;
+      ["PIX", "CARTAO", "BOLETO"].forEach(m => {
+        const panel = document.getElementById(`pay-panel-${m}`);
+        if (panel) panel.classList.toggle("hidden", m !== method);
+      });
+
+      const tabMap = { PIX: "pay-tab-pix", CARTAO: "pay-tab-card", BOLETO: "pay-tab-boleto" };
+      Object.entries(tabMap).forEach(([m, btnId]) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        btn.className = m === method
+          ? "pay-method-btn py-2 px-2 rounded-lg border-2 border-[#1C969A] bg-[#e8f6f6] text-[#147578] font-bold text-xs text-center transition"
+          : "pay-method-btn py-2 px-2 rounded-lg border border-gray-300 bg-white text-gray-700 font-semibold text-xs text-center hover:bg-gray-50 transition";
+      });
+
+      if (!selectedHotelModal) return;
+      const nights = getNightsCount();
+      const baseTotal = selectedHotelModal.price * nights * occupancy.rooms;
+      const finalTotal = method === "PIX" ? baseTotal * 0.95 : baseTotal;
+
+      document.getElementById("modal-total").innerText = `R$ ${finalTotal.toFixed(2).replace(".", ",")}`;
+      document.getElementById("modal-discount-note").innerText = method === "PIX"
+        ? "Desconto de 5% no PIX aplicado"
+        : "Impostos e taxas inclusos";
+
+      const submitBtn = document.getElementById("btn-confirm-booking");
+      submitBtn.innerText = method === "CARTAO"
+        ? "Pagar com Cartão e Confirmar"
+        : method === "PIX"
+          ? "Gerar QR Code PIX"
+          : "Gerar Boleto Bancário";
     }
 
     function closeBookingModal() {
@@ -1469,15 +1636,19 @@
       const checkin = document.getElementById("search-checkin").value;
       const checkout = document.getElementById("search-checkout").value;
       const nights = getNightsCount();
+      const baseTotal = selectedHotelModal.price * nights * occupancy.rooms;
+      const finalTotal = selectedPaymentMethod === "PIX" ? baseTotal * 0.95 : baseTotal;
 
-      const companionNodes = document.querySelectorAll(".companion-name-input");
-      const companions = Array.from(companionNodes)
+      const companions = Array.from(document.querySelectorAll(".companion-name-input"))
         .map(inp => inp.value.trim())
-        .filter(name => name.length > 0);
+        .filter(Boolean);
+
+      const bookingId = `HS-${Math.floor(100000 + Math.random() * 900000)}`;
+      const isPaidImmediately = selectedPaymentMethod === "CARTAO";
 
       const booking = {
-        id: `HS-${Math.floor(100000 + Math.random() * 900000)}`,
-        hotel: selectedHotelModal,
+        id: bookingId,
+        hotel: { ...selectedHotelModal },
         guestName: document.getElementById("booking-guest-name").value,
         guestEmail: document.getElementById("booking-guest-email").value,
         companions,
@@ -1486,7 +1657,11 @@
         checkout,
         nights,
         rooms: occupancy.rooms,
-        total: selectedHotelModal.price * nights * occupancy.rooms,
+        total: Number(finalTotal.toFixed(2)),
+        paymentMethod: selectedPaymentMethod,
+        paymentStatus: isPaidImmediately ? "PAID" : "PENDING",
+        pixCode: `00020126580014BR.GOV.BCB.PIX0136hospedasync-${bookingId.toLowerCase()}5204000053039865406${finalTotal.toFixed(2)}5802BR5911HOSPEDASYNC6014POCOSDECALDAS62070503***6304A1B2`,
+        boletoLine: `34191.79001 01043.510047 91020.150008 4 989000000${Math.round(finalTotal * 100)}`,
         createdAt: new Date().toLocaleString("pt-BR")
       };
 
@@ -1494,8 +1669,102 @@
       localStorage.setItem("hospedasync_bookings", JSON.stringify(bookings));
       closeBookingModal();
       renderBookings();
-      showToast(`Reserva ${booking.id} confirmada!`);
       switchTab("bookings");
+      openPaymentVoucherModal(booking.id);
+    }
+
+    function openPaymentVoucherModal(bookingId) {
+      const b = bookings.find(item => item.id === bookingId);
+      if (!b) return;
+
+      const titleEl = document.getElementById("pv-modal-title");
+      const bodyEl = document.getElementById("pv-modal-body");
+
+      if (b.paymentStatus === "PAID") {
+        titleEl.innerText = `Voucher Confirmado · ${b.id}`;
+        bodyEl.innerHTML = `
+          <div class="bg-[#8EC657]/20 border border-[#8EC657] rounded-lg p-3.5 text-center space-y-1">
+            <span class="inline-block bg-[#8EC657] text-[#1a1a1a] font-extrabold text-[10px] px-2.5 py-0.5 rounded uppercase">Pagamento Aprovado (${b.paymentMethod})</span>
+            <h4 class="text-base font-bold text-gray-900 pt-1">${b.hotel.name}</h4>
+            <p class="text-[11px] text-gray-600">${b.hotel.address} — ${b.hotel.region}</p>
+          </div>
+          <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1.5">
+            <div class="flex justify-between"><span class="text-gray-500">Hóspede Titular:</span><strong class="text-gray-900">${b.guestName}</strong></div>
+            <div class="flex justify-between"><span class="text-gray-500">Check-in / Check-out:</span><strong class="text-gray-900">${b.checkin} → ${b.checkout}</strong></div>
+            <div class="flex justify-between"><span class="text-gray-500">Ocupação:</span><strong class="text-gray-900">${b.occupancyText || "2 adultos · 1 quarto"}</strong></div>
+            <div class="flex justify-between"><span class="text-gray-500">Valor Pago:</span><strong class="text-[#147578] text-sm">R$ ${Number(b.total).toFixed(2).replace(".", ",")}</strong></div>
+          </div>
+          <p class="text-[11px] text-gray-500 text-center">Apresente o código <strong>${b.id}</strong> na recepção do hotel no momento do check-in.</p>
+          <button onclick="closePaymentVoucherModal()" class="w-full bg-[#147578] hover:bg-[#0f5b5e] text-white font-bold py-2.5 rounded transition">
+            Concluir
+          </button>
+        `;
+      } else if (b.paymentMethod === "PIX") {
+        titleEl.innerText = `Pagamento via PIX · ${b.id}`;
+        bodyEl.innerHTML = `
+          <div class="text-center space-y-2">
+            <span class="bg-[#FBC663] text-[#1a1a1a] font-bold text-[10px] px-2.5 py-0.5 rounded uppercase">Aguardando Pagamento PIX</span>
+            <p class="text-gray-600">Escaneie o QR Code simulado ou copie o código abaixo para confirmar sua hospedagem no <strong>${b.hotel.name}</strong>:</p>
+            <div class="mx-auto w-36 h-36 bg-white border-2 border-[#1C969A] rounded-lg p-2 flex items-center justify-center">
+              <svg viewBox="0 0 100 100" class="w-full h-full fill-[#147578]">
+                <rect x="10" y="10" width="25" height="25"/><rect x="15" y="15" width="15" height="15" fill="white"/><rect x="19" y="19" width="7" height="7"/>
+                <rect x="65" y="10" width="25" height="25"/><rect x="70" y="15" width="15" height="15" fill="white"/><rect x="74" y="19" width="7" height="7"/>
+                <rect x="10" y="65" width="25" height="25"/><rect x="15" y="70" width="15" height="15" fill="white"/><rect x="19" y="74" width="7" height="7"/>
+                <rect x="42" y="15" width="8" height="8"/><rect x="45" y="32" width="12" height="12"/><rect x="65" y="45" width="10" height="10"/>
+                <rect x="42" y="55" width="15" height="8"/><rect x="65" y="68" width="20" height="8"/><rect x="45" y="75" width="10" height="15"/>
+              </svg>
+            </div>
+            <div class="text-lg font-extrabold text-[#147578]">R$ ${Number(b.total).toFixed(2).replace(".", ",")}</div>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-gray-600">PIX Copia e Cola:</label>
+            <div class="flex gap-1.5">
+              <input type="text" readonly value="${b.pixCode}" class="flex-1 bg-[#f4f8f8] border border-gray-300 rounded px-2.5 py-1.5 font-mono text-[10px] text-gray-700" />
+              <button type="button" onclick="copyTextValue('${b.pixCode}')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-3 rounded text-[11px]">Copiar</button>
+            </div>
+          </div>
+          <button onclick="confirmSimulatedPayment('${b.id}')" class="w-full bg-[#8EC657] hover:bg-[#7db546] text-[#1a1a1a] font-extrabold py-2.5 rounded transition shadow">
+            Simular Pagamento PIX Recebido ✓
+          </button>
+        `;
+      } else {
+        titleEl.innerText = `Boleto Bancário · ${b.id}`;
+        bodyEl.innerHTML = `
+          <div class="space-y-2">
+            <span class="bg-[#FBC663] text-[#1a1a1a] font-bold text-[10px] px-2.5 py-0.5 rounded uppercase">Aguardando Compensação</span>
+            <p class="text-gray-600">Boleto gerado para <strong>${b.hotel.name}</strong> no valor de <strong>R$ ${Number(b.total).toFixed(2).replace(".", ",")}</strong>.</p>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-gray-600">Linha Digitável:</label>
+            <div class="flex gap-1.5">
+              <input type="text" readonly value="${b.boletoLine}" class="flex-1 bg-[#f4f8f8] border border-gray-300 rounded px-2.5 py-1.5 font-mono text-[10px] text-gray-700" />
+              <button type="button" onclick="copyTextValue('${b.boletoLine}')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-3 rounded text-[11px]">Copiar</button>
+            </div>
+          </div>
+          <button onclick="confirmSimulatedPayment('${b.id}')" class="w-full bg-[#8EC657] hover:bg-[#7db546] text-[#1a1a1a] font-extrabold py-2.5 rounded transition shadow">
+            Simular Pagamento do Boleto ✓
+          </button>
+        `;
+      }
+
+      document.getElementById("payment-voucher-modal").classList.remove("hidden");
+    }
+
+    function closePaymentVoucherModal() {
+      document.getElementById("payment-voucher-modal").classList.add("hidden");
+    }
+
+    function copyTextValue(text) {
+      navigator.clipboard?.writeText(text);
+      showToast("Código copiado para a área de transferência!");
+    }
+
+    function confirmSimulatedPayment(bookingId) {
+      bookings = bookings.map(b => b.id === bookingId ? { ...b, paymentStatus: "PAID" } : b);
+      localStorage.setItem("hospedasync_bookings", JSON.stringify(bookings));
+      renderBookings();
+      openPaymentVoucherModal(bookingId);
+      showToast(`Pagamento da reserva ${bookingId} aprovado!`);
     }
 
     function cancelBooking(id) {
@@ -1506,6 +1775,26 @@
     }
 
     function renderBookings() {
+      const fallbackHotel = Object.values(HOTELS_BY_REGION).flat()[0];
+      bookings = (Array.isArray(bookings) ? bookings : []).map((b, idx) => ({
+        id: b.id || `HS-${100000 + idx}`,
+        hotel: (b.hotel && b.hotel.name) ? b.hotel : fallbackHotel,
+        guestName: b.guestName || "Hóspede Titular",
+        guestEmail: b.guestEmail || "cliente@hospedasync.com.br",
+        companions: Array.isArray(b.companions) ? b.companions : [],
+        occupancyText: b.occupancyText || "2 adultos · 0 crianças · 1 quarto",
+        checkin: b.checkin || document.getElementById("search-checkin").value,
+        checkout: b.checkout || document.getElementById("search-checkout").value,
+        nights: b.nights || 2,
+        rooms: b.rooms || 1,
+        total: Number(b.total || (fallbackHotel.price * 2)),
+        paymentMethod: b.paymentMethod || "PIX",
+        paymentStatus: b.paymentStatus || "PAID",
+        pixCode: b.pixCode || `00020126580014BR.GOV.BCB.PIX0136hospedasync-${(b.id || "hs").toLowerCase()}5204000053039865802BR5911HOSPEDASYNC`,
+        boletoLine: b.boletoLine || "34191.79001 01043.510047 91020.150008 4 98900000086000"
+      }));
+      localStorage.setItem("hospedasync_bookings", JSON.stringify(bookings));
+
       document.getElementById("booking-badge").innerText = bookings.length;
       const container = document.getElementById("bookings-container");
 
@@ -1513,47 +1802,66 @@
         container.innerHTML = `
           <div class="bg-white border border-gray-200 rounded-lg p-12 text-center space-y-3">
             <h3 class="text-base font-bold text-gray-800">Nenhuma reserva ativa no momento</h3>
-            <p class="text-xs text-gray-500">Pesquise um destino na aba Estadias e clique em "Reservar agora" para confirmar sua hospedagem.</p>
-            <button onclick="switchTab('stays')" class="bg-[#1C969A] text-white font-semibold text-xs px-4 py-2 rounded">
-              Explorar Acomodações
+            <p class="text-xs text-gray-500">Clique em "+ Fazer Reserva Agora" acima ou escolha um hotel na aba Estadias.</p>
+            <button onclick="openQuickBookingFromTab()" class="bg-[#1C969A] hover:bg-[#147578] text-white font-semibold text-xs px-4 py-2 rounded">
+              + Fazer Minha Primeira Reserva
             </button>
           </div>
         `;
         return;
       }
 
-      container.innerHTML = bookings.map(b => `
-        <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div class="space-y-1">
-            <div class="flex items-center gap-2">
-              <span class="bg-[#8EC657] text-[#1a1a1a] text-[10px] font-extrabold px-2 py-0.5 rounded">CONFIRMADA</span>
-              <span class="font-mono text-xs text-gray-500">Código: ${b.id}</span>
-            </div>
-            <h3 class="text-lg font-bold text-[#147578]">${b.hotel.name}</h3>
-            <p class="text-xs text-gray-600">${b.hotel.address} — ${b.hotel.region}</p>
-            <p class="text-xs text-gray-700 pt-1">
-              <strong>Titular:</strong> ${b.guestName} | <strong>Check-in:</strong> ${b.checkin} | <strong>Check-out:</strong> ${b.checkout} (${b.nights} diárias)
-            </p>
-            ${b.occupancyText ? `<p class="text-xs text-gray-500"><strong>Ocupação:</strong> ${b.occupancyText}</p>` : ""}
-            ${b.companions && b.companions.length > 0 ? `<p class="text-xs text-[#147578]"><strong>Acompanhantes:</strong> ${b.companions.join(", ")}</p>` : ""}
-          </div>
+      container.innerHTML = bookings.map(b => {
+        const isPaid = b.paymentStatus === "PAID";
+        const statusBadge = isPaid
+          ? `<span class="bg-[#8EC657] text-[#1a1a1a] text-[10px] font-extrabold px-2.5 py-0.5 rounded">CONFIRMADA · PAGO (${b.paymentMethod})</span>`
+          : `<span class="bg-[#FBC663] text-[#1a1a1a] text-[10px] font-extrabold px-2.5 py-0.5 rounded">AGUARDANDO PAGAMENTO (${b.paymentMethod})</span>`;
 
-          <div class="flex flex-col items-start md:items-end justify-between gap-2 border-t md:border-t-0 pt-3 md:pt-0 border-gray-100">
-            <div class="md:text-right">
-              <span class="text-[11px] text-gray-500 block">Valor Total Pago</span>
-              <span class="text-xl font-extrabold text-gray-900">R$ ${b.total.toFixed(2).replace(".", ",")}</span>
+        return `
+          <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+            <!-- Foto do Hotel -->
+            <div class="md:col-span-3 h-32 rounded-lg overflow-hidden bg-[#147578] relative">
+              <img src="${b.hotel.image}" alt="${b.hotel.name}" class="w-full h-full object-cover" />
+              <span class="absolute bottom-2 left-2 bg-black/70 text-white text-[10px] font-mono px-2 py-0.5 rounded">${b.id}</span>
             </div>
-            <div class="flex gap-2">
-              <button onclick="openLocalForHotel('${b.hotel.id}')" class="bg-[#1C969A] hover:bg-[#147578] text-white font-semibold text-xs px-3 py-1.5 rounded transition">
-                Como Chegar
-              </button>
-              <button onclick="cancelBooking('${b.id}')" class="border border-[#FA8F8F] bg-[#FA8F8F]/15 hover:bg-[#FA8F8F] text-[#9b2c2c] hover:text-white font-medium text-xs px-3 py-1.5 rounded transition">
-                Cancelar
-              </button>
+
+            <!-- Detalhes da Reserva -->
+            <div class="md:col-span-6 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                ${statusBadge}
+              </div>
+              <h3 class="text-lg font-bold text-[#147578]">${b.hotel.name}</h3>
+              <p class="text-xs text-gray-600">${b.hotel.address} — ${b.hotel.region}</p>
+              <p class="text-xs text-gray-700 pt-1">
+                <strong>Titular:</strong> ${b.guestName} | <strong>Check-in:</strong> ${b.checkin} | <strong>Check-out:</strong> ${b.checkout} (${b.nights} diárias)
+              </p>
+              <p class="text-xs text-gray-500"><strong>Ocupação:</strong> ${b.occupancyText}</p>
+              ${b.companions.length > 0 ? `<p class="text-xs text-[#147578]"><strong>Acompanhantes:</strong> ${b.companions.join(", ")}</p>` : ""}
+            </div>
+
+            <!-- Valor e Ações -->
+            <div class="md:col-span-3 flex flex-col items-start md:items-end justify-between gap-2.5 border-t md:border-t-0 md:border-l border-gray-100 pt-3 md:pt-0 md:pl-4">
+              <div class="md:text-right">
+                <span class="text-[11px] text-gray-500 block">Valor Total (${b.paymentMethod})</span>
+                <span class="text-xl font-extrabold text-gray-900">R$ ${b.total.toFixed(2).replace(".", ",")}</span>
+              </div>
+
+              <div class="flex flex-wrap md:justify-end gap-2 w-full">
+                <button onclick="openPaymentVoucherModal('${b.id}')"
+                        class="${isPaid ? "bg-[#147578] hover:bg-[#0f5b5e] text-white" : "bg-[#FBC663] hover:bg-[#f2b84b] text-[#1a1a1a]"} font-bold text-xs px-3 py-1.5 rounded transition">
+                  ${isPaid ? "Ver Voucher" : "Pagar Agora"}
+                </button>
+                <button onclick="openLocalForHotel('${b.hotel.id}')" class="bg-[#1C969A] hover:bg-[#147578] text-white font-semibold text-xs px-3 py-1.5 rounded transition">
+                  Como Chegar
+                </button>
+                <button onclick="cancelBooking('${b.id}')" class="border border-[#FA8F8F] bg-[#FA8F8F]/15 hover:bg-[#FA8F8F] text-[#9b2c2c] hover:text-white font-medium text-xs px-3 py-1.5 rounded transition">
+                  Cancelar
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     // =========================================================
