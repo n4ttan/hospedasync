@@ -28,6 +28,10 @@
       <div class="flex items-center justify-between h-16">
         <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('stays')">
           <span class="text-2xl font-extrabold tracking-tight text-white">Hospeda<span class="text-[#FBC663]">Sync</span></span>
+          <span id="security-transport-pill" class="hidden md:inline-flex items-center gap-1.5 text-[10px] font-mono bg-[#147578] border border-white/25 px-2.5 py-0.5 rounded-full text-[#e0f5f5]">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#8EC657]"></span>
+            JWT + TLS
+          </span>
         </div>
 
         <div class="flex items-center gap-3 sm:gap-4">
@@ -85,7 +89,7 @@
         <button onclick="switchTab('monitor')" id="nav-monitor"
                 class="nav-pill flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium text-white/95 hover:bg-white/15 border border-transparent transition whitespace-nowrap">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-          <span>Alertas de Preço & Monitor</span>
+          <span>Alertas, Segurança & Cluster</span>
           <span id="alerts-badge" class="bg-[#FA8F8F] text-[#1a1a1a] font-bold text-[11px] px-1.5 py-0.2 rounded-full">0</span>
         </button>
       </nav>
@@ -256,7 +260,7 @@
           <span class="w-3.5 h-3.5 border-2 border-[#1C969A] border-t-transparent rounded-full animate-spin"></span>
           <span id="scraping-msg">Consultando hotéis reais e comparando tarifas entre Booking, Hoteis.com, Decolar e Expedia...</span>
         </div>
-        <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-[#1C969A]/25">Cotação Multi-OTA</span>
+        <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-[#1C969A]/25">JWT + HMAC</span>
       </div>
     </div>
 
@@ -423,20 +427,56 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- ABA 4: ALERTAS DE PREÇO & MONITOR DE TARIFAS DO CLIENTE   -->
+  <!-- ABA 4: ALERTAS DE PREÇO, SEGURANÇA & SAÚDE DO CLUSTER     -->
   <!-- ========================================================= -->
   <div id="tab-monitor" class="tab-section hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
     
     <!-- Cabeçalho -->
     <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-gray-900">Alertas de Preço & Monitoramento de Tarifas</h1>
-        <p class="text-xs text-gray-500 mt-0.5">Defina o preço que você deseja pagar em um hotel específico e seja avisado assim que a tarifa baixar.</p>
+        <h1 class="text-xl font-bold text-gray-900">Alertas de Preço, Segurança & Resiliência Distribuída</h1>
+        <p class="text-xs text-gray-500 mt-0.5">Gerencie alertas tarifários e monitore em tempo real os nós workers (heartbeat), Circuit Breakers e políticas JWT/RBAC.</p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="loadSystemStatus()" class="border border-[#1C969A] text-[#147578] hover:bg-[#e8f6f6] text-xs font-bold px-3.5 py-2 rounded transition">
+          Atualizar Saúde do Cluster
+        </button>
+        <button onclick="testAdminDispatchRbac()" class="bg-[#147578] hover:bg-[#0f5b5e] text-white text-xs font-bold px-3.5 py-2 rounded transition shadow-xs">
+          Testar RBAC Admin (/jobs/dispatch)
+        </button>
         <button onclick="simulateWorkerPriceCheck()" class="bg-[#FBC663] hover:bg-[#f2b84b] text-[#1a1a1a] text-xs font-bold px-4 py-2 rounded transition shadow-xs">
           Recotar Tarifas Agora
         </button>
+      </div>
+    </div>
+
+    <!-- Painel de Monitoramento de Tolerância a Falhas & Segurança (Entrega 4) -->
+    <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-[#147578]">Telemetria de Tolerância a Falhas & Segurança (Tempo Real)</h3>
+          <p class="text-[11px] text-gray-500">Detecção de queda via Redis Heartbeat TTL (8s), Circuit Breakers e criptografia TLS/JWT/HMAC</p>
+        </div>
+        <span id="cluster-last-check" class="font-mono text-[11px] text-gray-500 bg-[#f4f8f8] px-2.5 py-1 rounded border border-gray-200">
+          Sincronizando...
+        </span>
+      </div>
+
+      <div id="cluster-telemetry-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1.5">
+          <span class="text-[10px] font-bold uppercase text-gray-500 block">Camada de Segurança</span>
+          <div id="sec-telemetry-content" class="space-y-1 text-[11px] text-gray-700">Carregando...</div>
+        </div>
+
+        <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1.5">
+          <span class="text-[10px] font-bold uppercase text-gray-500 block">Workers Ativos (Heartbeat TTL)</span>
+          <div id="workers-telemetry-content" class="space-y-1 text-[11px] text-gray-700">Carregando...</div>
+        </div>
+
+        <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1.5">
+          <span class="text-[10px] font-bold uppercase text-gray-500 block">Circuit Breakers & Redis Lock</span>
+          <div id="cb-telemetry-content" class="space-y-1 text-[11px] text-gray-700">Carregando...</div>
+        </div>
       </div>
     </div>
 
@@ -525,7 +565,6 @@
       </div>
 
       <form onsubmit="submitBooking(event)" class="space-y-3.5">
-        <!-- Seletor de Hotel (aparece quando aberto direto da aba Minhas Reservas) -->
         <div id="modal-hotel-selector-box" class="hidden">
           <label class="block text-xs font-semibold text-gray-700 mb-1">Escolha o Hotel</label>
           <select id="modal-hotel-select" onchange="onModalHotelChange()"
@@ -533,7 +572,6 @@
           </select>
         </div>
 
-        <!-- Resumo da Hospedagem -->
         <div class="bg-[#e8f6f6] border border-[#1C969A]/30 rounded-lg p-3.5 flex gap-3 items-center">
           <img id="modal-hotel-img" src="" alt="Hotel" class="w-16 h-16 rounded-md object-cover shrink-0 bg-[#147578]" />
           <div class="flex-1 min-w-0">
@@ -548,7 +586,6 @@
           </div>
         </div>
 
-        <!-- Dados do Titular -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1">Hóspede Titular</label>
@@ -567,7 +604,6 @@
           <div id="companions-inputs" class="space-y-1.5 max-h-28 overflow-y-auto pr-1"></div>
         </div>
 
-        <!-- SELETOR DE FORMA DE PAGAMENTO -->
         <div class="space-y-2.5 pt-1 border-t border-gray-100">
           <label class="block text-xs font-bold text-gray-800 uppercase tracking-wide">Forma de Pagamento</label>
           <div class="grid grid-cols-3 gap-2">
@@ -585,7 +621,6 @@
             </button>
           </div>
 
-          <!-- Painel PIX -->
           <div id="pay-panel-PIX" class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-bold text-[#147578]">Aprovação Imediata · 5% de desconto aplicado</span>
@@ -596,7 +631,6 @@
             </p>
           </div>
 
-          <!-- Painel Cartão de Crédito -->
           <div id="pay-panel-CARTAO" class="hidden bg-[#f4f8f8] border border-gray-200 rounded-lg p-3 space-y-2.5">
             <div>
               <label class="block text-[11px] font-semibold text-gray-700 mb-1">Número do Cartão</label>
@@ -626,7 +660,6 @@
             </div>
           </div>
 
-          <!-- Painel Boleto -->
           <div id="pay-panel-BOLETO" class="hidden bg-[#f4f8f8] border border-gray-200 rounded-lg p-3 space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-bold text-gray-800">Boleto Registrado HospedaSync</span>
@@ -638,7 +671,6 @@
           </div>
         </div>
 
-        <!-- Total -->
         <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 flex items-center justify-between">
           <div>
             <span class="text-xs text-gray-600 block">Total (<span id="modal-nights">2</span> diárias · <span id="modal-rooms-count">1</span> quarto):</span>
@@ -668,9 +700,7 @@
         <h3 id="pv-modal-title" class="text-base font-bold text-[#147578]">Pagamento & Comprovante</h3>
         <button onclick="closePaymentVoucherModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none">×</button>
       </div>
-      <div id="pv-modal-body" class="space-y-4 text-xs">
-        <!-- Preenchido dinamicamente -->
-      </div>
+      <div id="pv-modal-body" class="space-y-4 text-xs"></div>
     </div>
   </div>
 
@@ -689,22 +719,21 @@
 
       <div class="space-y-3 max-h-80 overflow-y-auto pr-1 text-xs">
         <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1">
-          <h4 class="font-bold text-gray-900 text-sm">De onde vêm os hotéis e preços exibidos?</h4>
+          <h4 class="font-bold text-gray-900 text-sm">Segurança & Controle de Acesso (JWT / RBAC)</h4>
           <p class="text-gray-600 leading-relaxed">
-            Ao pesquisar qualquer cidade brasileira, consultamos estabelecimentos reais da região e comparamos as cotações entre <strong>Hoteis.com</strong>, <strong>Site Oficial</strong>, <strong>Decolar</strong>, <strong>Booking.com</strong> e <strong>Expedia</strong>, trazendo a menor tarifa exata com centavos para sua reserva.
+            Todas as requisições autenticadas utilizam tokens <strong>JWT HS256</strong> e tráfego criptografado via <strong>TLS</strong>. Usuários com perfil <code>admin</code> possuem permissões administrativas para despacho manual de tarefas distribuídas.
           </p>
         </div>
 
         <div class="bg-[#f4f8f8] border border-gray-200 rounded-lg p-3.5 space-y-1">
-          <h4 class="font-bold text-gray-900 text-sm">Como funciona o Alerta de Preço?</h4>
+          <h4 class="font-bold text-gray-900 text-sm">Tolerância a Falhas & Recuperação Automática</h4>
           <p class="text-gray-600 leading-relaxed">
-            Clique em <strong>Criar alerta de preço</strong> no card de qualquer hotel ou acesse a aba <strong>Alertas de Preço & Monitor</strong> para cadastrar seu preço-alvo.
+            Os nós workers enviam heartbeats periódicos ao Redis (TTL 8s) e o gateway opera com <strong>Circuit Breakers</strong> e fallback automático caso serviços externos ou workers sofram interrupção.
           </p>
         </div>
 
         <div class="bg-[#fef8eb] border border-[#FBC663] rounded-lg p-3.5 space-y-2">
           <h4 class="font-bold text-[#147578] text-sm">Ainda tem alguma dúvida?</h4>
-          <p class="text-gray-600">Envie sua pergunta para nossa equipe de atendimento:</p>
           <div class="flex gap-2">
             <input type="text" id="help-question-input" placeholder="Digite sua dúvida aqui..."
                    class="flex-1 bg-white border border-gray-300 rounded px-3 py-1.5 text-xs focus:outline-none focus:border-[#1C969A]" />
@@ -725,7 +754,7 @@
 
   <!-- FOOTER -->
   <footer class="bg-[#147578] text-[#e0f5f5] py-5 text-center text-xs mt-auto">
-    HospedaSync © 2026 — Plataforma Distribuída de Comparação e Reservas Hoteleiras
+    HospedaSync © 2026 — Plataforma Distribuída de Comparação e Reservas Hoteleiras (TLS · JWT · Circuit Breaker)
   </footer>
 
   <!-- TOAST -->
@@ -749,12 +778,45 @@
     let priceAlerts = JSON.parse(localStorage.getItem("hospedasync_alerts") || "[]");
 
     // =========================================================
-    // INICIALIZAÇÃO
+    // HELPER DE REQUISIÇÃO AUTENTICADA (JWT BEARER)
+    // =========================================================
+    async function authFetch(url, options = {}) {
+      const token = localStorage.getItem("hospeda_token");
+      const headers = {
+        ...(options.headers || {}),
+        "Authorization": `Bearer ${token}`,
+      };
+      const response = await fetch(url, { ...options, headers });
+      if (response.status === 401) {
+        logout();
+        throw new Error("unauthorized");
+      }
+      return response;
+    }
+
+    // =========================================================
+    // INICIALIZAÇÃO & VALIDAÇÃO DE SESSÃO JWT
     // =========================================================
     window.addEventListener("DOMContentLoaded", async () => {
       const user = JSON.parse(localStorage.getItem("hospeda_user") || '{"username":"cliente","role":"VIAJANTE"}');
       document.getElementById("navUsername").innerText = user.username;
-      document.getElementById("navUserRole").innerText = "VIAJANTE";
+      document.getElementById("navUserRole").innerText = user.role || "VIAJANTE";
+
+      const protoLabel = window.location.protocol === "https:" ? "HTTPS/TLS + JWT" : "HTTP + JWT";
+      document.getElementById("security-transport-pill").innerHTML =
+        `<span class="w-1.5 h-1.5 rounded-full bg-[#8EC657]"></span> ${protoLabel}`;
+
+      try {
+        const meRes = await authFetch("/auth/me");
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          if (meData.user) {
+            document.getElementById("navUsername").innerText = meData.user.username;
+            document.getElementById("navUserRole").innerText = meData.user.role;
+            localStorage.setItem("hospeda_user", JSON.stringify(meData.user));
+          }
+        }
+      } catch (_) {}
 
       const today = new Date();
       const d1 = new Date(today); d1.setDate(today.getDate() + 3);
@@ -774,6 +836,88 @@
     }
 
     // =========================================================
+    // TELEMETRIA DE SEGURANÇA & TOLERÂNCIA A FALHAS (ENTREGA 4)
+    // =========================================================
+    async function loadSystemStatus() {
+      try {
+        const res = await authFetch("/api/system/status");
+        if (!res.ok) return;
+        const data = await res.json();
+
+        document.getElementById("cluster-last-check").innerText =
+          `Atualizado: ${new Date(data.timestamp).toLocaleTimeString("pt-BR")}`;
+
+        const sec = data.security || {};
+        document.getElementById("sec-telemetry-content").innerHTML = `
+          <div>• <strong>Transporte:</strong> ${sec.transport}</div>
+          <div>• <strong>Auth/RBAC:</strong> ${sec.auth}</div>
+          <div>• <strong>Hash Senhas:</strong> ${sec.password_hashing}</div>
+          <div>• <strong>Mensagens:</strong> ${sec.broker_integrity}</div>
+        `;
+
+        const ft = data.fault_tolerance || {};
+        const workers = ft.workers || [];
+        document.getElementById("workers-telemetry-content").innerHTML = workers.length === 0
+          ? `<div class="text-[#9b2c2c] font-semibold">Nenhum worker ativo no momento (modo fallback)</div>`
+          : workers.map(w => `
+              <div class="flex items-center justify-between bg-white px-2 py-1 rounded border border-gray-200">
+                <span class="font-mono font-semibold text-gray-800">${w.worker_id}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#8EC657] text-[#1a1a1a]">
+                  ${w.status} (TTL ${w.ttl_seconds}s)
+                </span>
+              </div>
+            `).join("");
+
+        const cbs = ft.circuit_breakers || [];
+        document.getElementById("cb-telemetry-content").innerHTML = `
+          <div class="flex items-center justify-between mb-1">
+            <span>Redis Lock:</span>
+            <span class="font-mono font-bold ${ft.redis_lock === "ONLINE" ? "text-[#558c22]" : "text-[#9b2c2c]"}">${ft.redis_lock}</span>
+          </div>
+          ${cbs.map(cb => `
+            <div class="flex items-center justify-between bg-white px-2 py-1 rounded border border-gray-200">
+              <span class="font-mono">${cb.name}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${cb.state === "CLOSED" ? "bg-[#8EC657]/30 text-[#147578]" : "bg-[#FA8F8F] text-[#1a1a1a]"}">
+                ${cb.state} (${cb.failures}/${cb.threshold})
+              </span>
+            </div>
+          `).join("")}
+        `;
+      } catch (err) {
+        if (err.message !== "unauthorized") {
+          showToast("Não foi possível consultar a telemetria do cluster.");
+        }
+      }
+    }
+
+    async function testAdminDispatchRbac() {
+      const region = document.getElementById("search-region").value.trim() || "Poços de Caldas, MG";
+      const checkin = document.getElementById("search-checkin").value;
+      const checkout = document.getElementById("search-checkout").value;
+
+      try {
+        const res = await authFetch("/jobs/dispatch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            hotel_name: `Auditoria Distribuída (${region})`,
+            checkin_date: checkin,
+            checkout_date: checkout,
+          }),
+        });
+        if (res.status === 403) {
+          showToast("RBAC 403 Forbidden: Apenas usuários com perfil ADMIN podem despachar jobs!");
+          return;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          showToast(`RBAC 200 OK (Admin): Job assinado enviado (${data.status}).`);
+          loadSystemStatus();
+        }
+      } catch (_) {}
+    }
+
+    // =========================================================
     // BUSCA DE HOTÉIS REAIS + COMPARATIVO ENTRE OTAs
     // =========================================================
     async function fetchRegionHotels(region, shift = 0, silent = false) {
@@ -784,19 +928,19 @@
       if (!silent) {
         banner.classList.remove("hidden");
         document.getElementById("scraping-msg").innerText =
-          `Consultando hotéis reais em ${region} e comparando tarifas entre Booking.com, Hoteis.com, Decolar e Expedia...`;
+          `Consultando hotéis reais em ${region} com token JWT e comparando tarifas entre OTAs...`;
       }
 
       try {
         const url = `/api/hotels/search?region=${encodeURIComponent(region)}&checkin=${encodeURIComponent(checkin)}&checkout=${encodeURIComponent(checkout)}&shift=${shift}`;
-        const res = await fetch(url);
+        const res = await authFetch(url);
         if (!res.ok) throw new Error("api_error");
         const data = await res.json();
 
         hotelsCatalogByRegion[region] = data.hotels || [];
         currentHotels = [...hotelsCatalogByRegion[region]];
       } catch (err) {
-        // Fallback offline caso o container esteja reiniciando
+        if (err.message === "unauthorized") return;
         const cityOnly = region.split(",")[0].trim();
         const fallback = [
           {
@@ -823,6 +967,7 @@
             badgeBg: "bg-[#8EC657] text-[#1a1a1a]",
             gradient: "from-[#147578] to-[#1C969A]",
             image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
+            isRealPhoto: false,
             times: { car: "5 min", bus: "12 min", walk: "15 min" },
             pois: [
               { name: `Centro Histórico de ${cityOnly}`, category: "Turismo", dist: "200m" },
@@ -934,6 +1079,7 @@
 
       if (tab === "monitor") {
         renderPriceAlerts();
+        loadSystemStatus();
         setTimeout(() => initChart(), 60);
       }
       if (tab === "local") updateLocalGuide();
@@ -1006,10 +1152,11 @@
               <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
 
               <div class="relative z-10 h-full p-4 text-white flex flex-col justify-between">
-                <div class="flex justify-between items-start gap-1">
+                <div class="flex flex-wrap justify-between items-start gap-1">
                   <span class="${badgeStyle} text-[10px] font-extrabold px-2.5 py-0.5 rounded shadow">
                     ${h.badge}
                   </span>
+                  ${h.isRealPhoto ? `<span class="bg-black/65 text-[#FBC663] border border-[#FBC663]/40 text-[9px] font-bold px-2 py-0.5 rounded">Foto Real</span>` : ""}
                 </div>
                 <div>
                   <span class="text-xs text-gray-200 drop-shadow block">${h.region}</span>
@@ -1032,7 +1179,6 @@
                   <span class="text-gray-500">${h.seasonTag || "Tarifa Regular"}</span>
                 </div>
 
-                <!-- Mini-tabela comparativa entre sites -->
                 <div class="mt-2.5 bg-[#f4f8f8] border border-gray-200 rounded-md px-3 py-1.5 divide-y divide-gray-200/70">
                   <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 pb-1 flex justify-between">
                     <span>Comparativo por Site</span>
@@ -1185,6 +1331,7 @@
       renderHotels();
       populateAlertHotelsSelect();
       checkTriggeredPriceAlerts(true);
+      loadSystemStatus();
       initChart();
     }
 
@@ -1586,13 +1733,11 @@
 
         return `
           <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-            <!-- Foto do Hotel -->
             <div class="md:col-span-3 h-32 rounded-lg overflow-hidden bg-[#147578] relative">
               <img src="${b.hotel.image}" alt="${b.hotel.name}" class="w-full h-full object-cover" />
               <span class="absolute bottom-2 left-2 bg-black/70 text-white text-[10px] font-mono px-2 py-0.5 rounded">${b.id}</span>
             </div>
 
-            <!-- Detalhes da Reserva -->
             <div class="md:col-span-6 space-y-1">
               <div class="flex flex-wrap items-center gap-2">
                 ${statusBadge}
@@ -1606,7 +1751,6 @@
               ${b.companions.length > 0 ? `<p class="text-xs text-[#147578]"><strong>Acompanhantes:</strong> ${b.companions.join(", ")}</p>` : ""}
             </div>
 
-            <!-- Valor e Ações -->
             <div class="md:col-span-3 flex flex-col items-start md:items-end justify-between gap-2.5 border-t md:border-t-0 md:border-l border-gray-100 pt-3 md:pt-0 md:pl-4">
               <div class="md:text-right">
                 <span class="text-[11px] text-gray-500 block">Valor Total (${b.paymentMethod})</span>

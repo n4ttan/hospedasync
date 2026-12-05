@@ -1,21 +1,36 @@
 import hashlib
+import hmac
 import json
+import logging
 import os
 import re
+import secrets
+import time
 import urllib.parse
 import urllib.request
-from datetime import datetime
+import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import jwt
 import pika
 import redis
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-app = FastAPI(title="HospedaSync API Gateway", version="2.1.0")
+# =========================================================
+# LOGS ESTRUTURADOS E MONITORAMENTO
+# =========================================================
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | api-gateway | %(message)s",
+)
+logger = logging.getLogger("hospedasync.gateway")
+
+app = FastAPI(title="HospedaSync API Gateway", version="3.0.0-sec-ft")
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,8 +40,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# =========================================================
+# CONFIGURAÇÕES DE SEGURANÇA (JWT + HMAC) E INFRAESTRUTURA
+# =========================================================
+JWT_SECRET = os.getenv("JWT_SECRET", "hospedasync-sd-2026-super-secret-key")
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRE_MINUTES = 120
+HMAC_INTERNAL_SECRET = os.getenv("HMAC_INTERNAL_SECRET", "hospedasync-rabbitmq-hmac-key").encode("utf-8")
+
 RABBITMQ_URL = os.getenv("RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/")
-REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+REDIS_HOST = os.getenv("REDIS_HOST", "redis-lock")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -45,6 +68,129 @@ FALLBACK_PHOTOS = [
 ]
 
 
+# =========================================================
+# MIDDLEWARE DE AUDITORIA E TRACE_ID POR REQUISIÇÃO
+# =========================================================
+@app.middleware("http")
+async def audit_and_trace_middleware(request: Request, call_next):
+    trace_id = request.headers.get("X-Trace-ID", str(uuid.uuid4())[:8])
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+    response.headers["X-Trace-ID"] = trace_id
+    logger.info(
+        f"[trace={trace_id}] {request.method} {request.url.path} -> {response.status_code} ({elapsed_ms}ms)"
+    )
+    return response
+
+
+# =========================================================
+# TOLERÂNCIA A FALHAS: CIRCUIT BREAKER
+# =========================================================
+class CircuitBreaker:
+    def __init__(self, name: str, failure_threshold: int = 3, recovery_timeout: int = 15):
+        self.name = name
+        self.failure_threshold = failure_threshold
+        self.recovery_timeout = recovery_timeout
+        self.failures = 0
+        self.state = "CLOSED"  # CLOSED, OPEN, HALF_OPEN
+        self.opened_at = 0.0
+
+    def allow_request(self) -> bool:
+        if self.state == "CLOSED":
+            return True
+        if self.state == "OPEN":
+            if (time.time() - self.opened_at) >= self.recovery_timeout:
+                self.state = "HALF_OPEN"
+                logger.warning(f"[CircuitBreaker:{self.name}] Transição OPEN -> HALF_OPEN")
+                return True
+            return False
+        return True
+
+    def record_success(self):
+        if self.state != "CLOSED":
+            logger.info(f"[CircuitBreaker:{self.name}] Recuperado -> CLOSED")
+        self.failures = 0
+        self.state = "CLOSED"
+
+    def record_failure(self):
+        self.failures += 1
+        if self.failures >= self.failure_threshold and self.state != "OPEN":
+            self.state = "OPEN"
+            self.opened_at = time.time()
+            logger.error(
+                f"[CircuitBreaker:{self.name}] Falhas consecutivas ({self.failures}) -> Circuito OPEN por {self.recovery_timeout}s"
+            )
+
+    def status_dict(self):
+        return {
+            "name": self.name,
+            "state": self.state,
+            "failures": self.failures,
+            "threshold": self.failure_threshold,
+        }
+
+
+osm_circuit = CircuitBreaker("OSM-Overpass", failure_threshold=3, recovery_timeout=15)
+broker_circuit = CircuitBreaker("RabbitMQ-Broker", failure_threshold=3, recovery_timeout=10)
+
+
+# =========================================================
+# FUNÇÕES CRIPTOGRÁFICAS (HASH DE SENHA PBKDF2 + JWT + HMAC)
+# =========================================================
+def hash_password(password: str, salt: Optional[str] = None) -> str:
+    salt = salt or secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
+    return f"{salt}${dk.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        salt, expected_hex = stored_hash.split("$", 1)
+        candidate = hash_password(password, salt)
+        return hmac.compare_digest(candidate, stored_hash)
+    except Exception:
+        return False
+
+
+def create_access_token(username: str, role: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": username,
+        "role": role,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=JWT_EXPIRE_MINUTES)).timestamp()),
+        "jti": str(uuid.uuid4()),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def get_current_user(authorization: Optional[str] = Header(None)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token JWT ausente ou malformado",
+        )
+    token = authorization.split(" ", 1)[1].strip()
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        return {"username": payload["sub"], "role": payload.get("role", "VIAJANTE")}
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão expirada (JWT exp)")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Assinatura JWT inválida")
+
+
+def require_admin(user: dict = Depends(get_current_user)):
+    if user.get("role") != "ADMIN":
+        logger.warning(f"[RBAC] Acesso negado para usuário '{user.get('username')}' (role={user.get('role')})")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso restrito a administradores (RBAC)",
+        )
+    return user
+
+
 def get_redis():
     try:
         r = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True, socket_connect_timeout=1)
@@ -55,24 +201,48 @@ def get_redis():
 
 
 def publish_scraping_task(payload: dict):
-    try:
-        params = pika.URLParameters(RABBITMQ_URL)
-        params.socket_timeout = 1
-        conn = pika.BlockingConnection(params)
-        ch = conn.channel()
-        ch.queue_declare(queue="scraping_tasks", durable=True)
-        ch.basic_publish(
-            exchange="",
-            routing_key="scraping_tasks",
-            body=json.dumps(payload),
-            properties=pika.BasicProperties(delivery_mode=2),
-        )
-        conn.close()
-        return True
-    except Exception:
+    if not broker_circuit.allow_request():
+        logger.warning("[RabbitMQ] Circuito OPEN — operando em modo degradado local")
         return False
 
+    raw_body = json.dumps(payload, sort_keys=True)
+    signature = hmac.new(HMAC_INTERNAL_SECRET, raw_body.encode("utf-8"), hashlib.sha256).hexdigest()
 
+    for attempt in range(1, 3):
+        try:
+            params = pika.URLParameters(RABBITMQ_URL)
+            params.socket_timeout = 1
+            conn = pika.BlockingConnection(params)
+            ch = conn.channel()
+            ch.queue_declare(
+                queue="scraping_tasks",
+                durable=True,
+                arguments={"x-dead-letter-exchange": "", "x-dead-letter-routing-key": "scraping_tasks_dlq"},
+            )
+            ch.queue_declare(queue="scraping_tasks_dlq", durable=True)
+            ch.basic_publish(
+                exchange="",
+                routing_key="scraping_tasks",
+                body=raw_body,
+                properties=pika.BasicProperties(
+                    delivery_mode=2,
+                    headers={"X-HMAC-Signature": signature},
+                ),
+            )
+            conn.close()
+            broker_circuit.record_success()
+            return True
+        except Exception as exc:
+            logger.warning(f"[RabbitMQ] Tentativa {attempt} falhou: {exc}")
+            time.sleep(0.2 * attempt)
+
+    broker_circuit.record_failure()
+    return False
+
+
+# =========================================================
+# MODELOS DE ENTRADA
+# =========================================================
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -83,7 +253,7 @@ class RegisterRequest(BaseModel):
     username: str
     email: Optional[str] = None
     password: str
-    role: Optional[str] = "CLIENTE"
+    role: Optional[str] = "VIAJANTE"
 
 
 class JobDispatchRequest(BaseModel):
@@ -92,6 +262,9 @@ class JobDispatchRequest(BaseModel):
     checkout_date: str
 
 
+# =========================================================
+# ROTAS HTML
+# =========================================================
 @app.get("/")
 async def serve_index():
     return FileResponse(os.path.join(STATIC_DIR, "index.html"))
@@ -102,24 +275,44 @@ async def serve_login():
     return FileResponse(os.path.join(STATIC_DIR, "login.html"))
 
 
+# =========================================================
+# ENDPOINTS DE AUTENTICAÇÃO (JWT + PBKDF2)
+# =========================================================
 @app.post("/auth/login")
 async def login(data: LoginRequest):
     username = data.username.strip()
     if not username or not data.password:
         raise HTTPException(status_code=401, detail="Credenciais inválidas")
 
+    role = "ADMIN" if username.lower() == "admin" else "VIAJANTE"
     r = get_redis()
+
     if r:
         stored = r.hgetall(f"user:{username.lower()}")
-        if stored and stored.get("password") != data.password:
-            raise HTTPException(status_code=401, detail="Senha incorreta")
+        if stored:
+            if not verify_password(data.password, stored.get("password_hash", "")):
+                logger.warning(f"[AUTH] Falha de autenticação para '{username}'")
+                raise HTTPException(status_code=401, detail="Usuário ou senha incorretos")
+            role = stored.get("role", role)
+        else:
+            # Provisiona usuário inicial com hash PBKDF2 seguro
+            r.hset(
+                f"user:{username.lower()}",
+                mapping={
+                    "full_name": username,
+                    "username": username,
+                    "password_hash": hash_password(data.password),
+                    "role": role,
+                },
+            )
 
-    token = hashlib.sha256(f"{username}:{datetime.utcnow().isoformat()}".encode()).hexdigest()
+    token = create_access_token(username=username, role=role)
+    logger.info(f"[AUTH] JWT emitido para '{username}' (role={role})")
     return {
         "access_token": token,
         "token_type": "bearer",
         "username": username,
-        "role": "VIAJANTE",
+        "role": role,
     }
 
 
@@ -127,9 +320,11 @@ async def login(data: LoginRequest):
 async def register(data: RegisterRequest):
     username = data.username.strip()
     if not username or len(data.password) < 4:
-        raise HTTPException(status_code=400, detail="Dados de cadastro inválidos")
+        raise HTTPException(status_code=400, detail="A senha deve ter pelo menos 4 caracteres")
 
+    role = "ADMIN" if (data.role == "ADMIN" or username.lower() == "admin") else "VIAJANTE"
     r = get_redis()
+
     if r:
         if r.exists(f"user:{username.lower()}"):
             raise HTTPException(status_code=409, detail="Usuário já cadastrado")
@@ -139,20 +334,71 @@ async def register(data: RegisterRequest):
                 "full_name": data.full_name or username,
                 "username": username,
                 "email": data.email or "",
-                "password": data.password,
-                "role": "VIAJANTE",
+                "password_hash": hash_password(data.password),
+                "role": role,
             },
         )
 
-    token = hashlib.sha256(f"{username}:reg:{datetime.utcnow().isoformat()}".encode()).hexdigest()
+    token = create_access_token(username=data.full_name or username, role=role)
+    logger.info(f"[AUTH] Novo cadastro '{username}' com senha PBKDF2 e JWT (role={role})")
     return {
         "access_token": token,
         "token_type": "bearer",
         "username": data.full_name or username,
-        "role": "VIAJANTE",
+        "role": role,
     }
 
 
+@app.get("/auth/me")
+async def get_me(user: dict = Depends(get_current_user)):
+    return {"authenticated": True, "user": user}
+
+
+# =========================================================
+# MONITORAMENTO DE SAÚDE DOS NÓS E TOLERÂNCIA A FALHAS
+# =========================================================
+@app.get("/api/system/status")
+async def system_status(user: dict = Depends(get_current_user)):
+    r = get_redis()
+    redis_ok = r is not None
+    active_workers = []
+
+    if r:
+        for key in r.scan_iter("worker:heartbeat:*"):
+            worker_id = key.split(":")[-1]
+            ttl = r.ttl(key)
+            active_workers.append(
+                {
+                    "worker_id": worker_id,
+                    "status": "HEALTHY" if ttl > 0 else "STALE",
+                    "ttl_seconds": ttl,
+                    "last_info": r.get(key),
+                }
+            )
+
+    return {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "security": {
+            "transport": "TLS 1.2/1.3 (Nginx Reverse Proxy)",
+            "auth": "JWT HS256 + RBAC",
+            "password_hashing": "PBKDF2-HMAC-SHA256",
+            "broker_integrity": "HMAC-SHA256 Signed Messages",
+        },
+        "fault_tolerance": {
+            "redis_lock": "ONLINE" if redis_ok else "DEGRADED",
+            "active_workers_count": len(active_workers),
+            "workers": active_workers,
+            "circuit_breakers": [
+                osm_circuit.status_dict(),
+                broker_circuit.status_dict(),
+            ],
+        },
+    }
+
+
+# =========================================================
+# MOTOR DE COTAÇÃO REAL POR CIDADE E PLATAFORMA (OTAs)
+# =========================================================
 OTAS = [
     {"name": "Hoteis.com", "factor": 0.968, "badge": "Menor Tarifa"},
     {"name": "Site Oficial", "factor": 0.985, "badge": "Café Incluso"},
@@ -170,58 +416,47 @@ def resolve_real_hotel_image(
     website: Optional[str] = None,
     fallback_idx: int = 0,
 ) -> tuple[str, bool]:
-    """
-    Busca a foto real do hotel em cascata:
-    1) Tag image ou wikimedia_commons do OpenStreetMap
-    2) API pública da Wikimedia Commons pelo nome exato do hotel + cidade
-    3) Metatag og:image do site oficial do hotel (quando cadastrado)
-    4) Fallback ilustrativo caso não haja imagem pública indexada
-    """
     cache_key = f"{hotel_name.lower()}::{city_name.lower()}"
     if cache_key in IMAGE_CACHE:
         cached_url = IMAGE_CACHE[cache_key]
-        is_real = cached_url not in FALLBACK_PHOTOS
-        return cached_url, is_real
+        return cached_url, cached_url not in FALLBACK_PHOTOS
 
-    # 1. URL direta cadastrada no OSM
     if osm_image and osm_image.startswith(("http://", "https://")):
         IMAGE_CACHE[cache_key] = osm_image
         return osm_image, True
 
-    # 1b. Arquivo Wikimedia Commons cadastrado na tag wikimedia_commons (ex: "File:Palace Hotel.jpg")
     if wikimedia_file and wikimedia_file.startswith("File:"):
         file_title = urllib.parse.quote(wikimedia_file.replace(" ", "_"))
         direct_commons = f"https://commons.wikimedia.org/wiki/Special:FilePath/{file_title}?width=800"
         IMAGE_CACHE[cache_key] = direct_commons
         return direct_commons, True
 
-    # 2. Busca na API da Wikimedia Commons pelo nome real do hotel + cidade
     try:
         search_term = f"{hotel_name} {city_name}"
-        wiki_url = (
-            "https://commons.wikimedia.org/w/api.php?"
-            + urllib.parse.urlencode(
-                {
-                    "action": "query",
-                    "generator": "search",
-                    "gsrsearch": f"filetype:bitmap {search_term}",
-                    "gsrnamespace": 6,
-                    "gsrlimit": 3,
-                    "prop": "imageinfo",
-                    "iiprop": "url",
-                    "iiurlwidth": 800,
-                    "format": "json",
-                }
-            )
+        wiki_url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(
+            {
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": f"filetype:bitmap {search_term}",
+                "gsrnamespace": 6,
+                "gsrlimit": 3,
+                "prop": "imageinfo",
+                "iiprop": "url",
+                "iiurlwidth": 800,
+                "format": "json",
+            }
         )
-        req = urllib.request.Request(wiki_url, headers={"User-Agent": "HospedaSync/2.1"})
+        req = urllib.request.Request(wiki_url, headers={"User-Agent": "HospedaSync/3.0"})
         with urllib.request.urlopen(req, timeout=2.5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             pages = data.get("query", {}).get("pages", {})
             for page in pages.values():
                 title_lower = page.get("title", "").lower()
-                # Garante que o arquivo encontrado realmente cita parte do nome do hotel
-                tokens = [t for t in re.split(r"\W+", hotel_name.lower()) if len(t) > 3 and t not in ("hotel", "pousada", "resort", "palace")]
+                tokens = [
+                    t
+                    for t in re.split(r"\W+", hotel_name.lower())
+                    if len(t) > 3 and t not in ("hotel", "pousada", "resort", "palace")
+                ]
                 if not tokens or any(tok in title_lower for tok in tokens):
                     info = page.get("imageinfo", [{}])[0]
                     thumb = info.get("thumburl") or info.get("url")
@@ -231,11 +466,10 @@ def resolve_real_hotel_image(
     except Exception:
         pass
 
-    # 3. Extrai og:image do site oficial do hotel, se disponível
     if website:
         site_url = website if website.startswith(("http://", "https://")) else f"https://{website}"
         try:
-            site_req = urllib.request.Request(site_url, headers={"User-Agent": "Mozilla/5.0 HospedaSync/2.1"})
+            site_req = urllib.request.Request(site_url, headers={"User-Agent": "Mozilla/5.0 HospedaSync/3.0"})
             with urllib.request.urlopen(site_req, timeout=2.5) as resp:
                 html_head = resp.read(28000).decode("utf-8", errors="ignore")
                 match = re.search(
@@ -243,12 +477,6 @@ def resolve_real_hotel_image(
                     html_head,
                     re.IGNORECASE,
                 )
-                if not match:
-                    match = re.search(
-                        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
-                        html_head,
-                        re.IGNORECASE,
-                    )
                 if match:
                     og_img = urllib.parse.urljoin(site_url, match.group(1).strip())
                     if og_img.startswith(("http://", "https://")):
@@ -263,16 +491,20 @@ def resolve_real_hotel_image(
 
 
 def fetch_real_hotels_osm(city_query: str, limit: int = 6):
+    if not osm_circuit.allow_request():
+        logger.warning("[OSM] Circuito OPEN — acionando fallback local imediato")
+        return []
+
     try:
-        geo_url = (
-            "https://nominatim.openstreetmap.org/search?"
-            + urllib.parse.urlencode({"q": f"{city_query}, Brasil", "format": "json", "limit": 1})
+        geo_url = "https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode(
+            {"q": f"{city_query}, Brasil", "format": "json", "limit": 1}
         )
-        req = urllib.request.Request(geo_url, headers={"User-Agent": "HospedaSync/2.1"})
+        req = urllib.request.Request(geo_url, headers={"User-Agent": "HospedaSync/3.0"})
         with urllib.request.urlopen(req, timeout=4) as resp:
             geo_data = json.loads(resp.read().decode("utf-8"))
 
         if not geo_data:
+            osm_circuit.record_success()
             return []
 
         lat = float(geo_data[0]["lat"])
@@ -289,7 +521,7 @@ def fetch_real_hotels_osm(city_query: str, limit: int = 6):
         ov_req = urllib.request.Request(
             "https://overpass-api.de/api/interpreter",
             data=overpass_query.encode("utf-8"),
-            headers={"User-Agent": "HospedaSync/2.1"},
+            headers={"User-Agent": "HospedaSync/3.0"},
         )
         with urllib.request.urlopen(ov_req, timeout=5) as resp:
             ov_data = json.loads(resp.read().decode("utf-8"))
@@ -320,8 +552,11 @@ def fetch_real_hotels_osm(city_query: str, limit: int = 6):
             )
             if len(results) >= limit:
                 break
+        osm_circuit.record_success()
         return results
-    except Exception:
+    except Exception as exc:
+        logger.error(f"[OSM] Falha na consulta externa: {exc}")
+        osm_circuit.record_failure()
         return []
 
 
@@ -345,12 +580,7 @@ def compute_realistic_ota_quotes(
     is_high_season = dt_in.month in (1, 7, 12)
     season_multiplier = 1.0 + (0.16 if is_weekend else 0.0) + (0.21 if is_high_season else 0.0)
 
-    base_by_type = {
-        "resort": 610.0,
-        "hotel": 345.0,
-        "guest_house": 238.0,
-        "hostel": 118.0,
-    }
+    base_by_type = {"resort": 610.0, "hotel": 345.0, "guest_house": 238.0, "hostel": 118.0}
     category_base = base_by_type.get(tourism_type, 340.0)
 
     digest = hashlib.sha256(f"{hotel_name}:{region}:{checkin}".encode("utf-8")).hexdigest()
@@ -397,14 +627,16 @@ async def search_real_hotels(
     checkin: str = Query(...),
     checkout: str = Query(...),
     shift: float = Query(0.0),
+    user: dict = Depends(get_current_user),
 ):
     publish_scraping_task(
         {
             "action": "scrape_region",
+            "requested_by": user["username"],
             "region": region,
             "checkin_date": checkin,
             "checkout_date": checkout,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         }
     )
 
@@ -485,11 +717,17 @@ async def search_real_hotels(
 
 
 @app.post("/jobs/dispatch")
-async def dispatch_job(job: JobDispatchRequest):
+async def dispatch_job(job: JobDispatchRequest, admin_user: dict = Depends(require_admin)):
     queued = publish_scraping_task(job.model_dump())
+    logger.info(f"[ADMIN:{admin_user['username']}] Job despachado manualmente: {job.hotel_name}")
     return {"status": "dispatched" if queued else "processed_inline", "job": job.model_dump()}
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "api-gateway"}
+    return {
+        "status": "ok",
+        "service": "api-gateway",
+        "osm_circuit": osm_circuit.state,
+        "broker_circuit": broker_circuit.state,
+    }
