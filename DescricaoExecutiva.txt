@@ -1,0 +1,173 @@
+HOSPEDASYNC - DOCUMENTO EXECUTIVO DO SISTEMA
+
+1. APRESENTAÇÃO DO PROJETO
+
+O HospedaSync é uma aplicação web desenvolvida com o objetivo de facilitar a busca, comparação e análise de preços 
+de hospedagens. A plataforma permite que usuários pesquisem opções de hospedagem informando destinos e períodos de viagem, 
+apresentando informações sobre estabelecimentos, localização, imagens e estimativas de tarifas. O projeto foi desenvolvido 
+com base em conceitos de Sistemas Distribuídos, utilizando uma arquitetura composta por serviços independentes que trabalham 
+em conjunto para realizar o processamento das solicitações. Sua proposta é centralizar informações de hospedagens e demonstrar 
+como diferentes serviços podem se comunicar, compartilhar informações e executar tarefas de maneira distribuída.
+
+2. OBJETIVO DO SISTEMA
+
+O principal objetivo do HospedaSync é oferecer uma plataforma de consulta de hospedagens, permitindo que o usuário tenha acesso 
+a informações organizadas em um único ambiente. Entre seus objetivos específicos estão: facilitar a pesquisa de hospedagens; 
+apresentar informações sobre hotéis e estabelecimentos; permitir a comparação de estimativas de preços; organizar o processamento 
+de tarefas através de serviços independentes; demonstrar comunicação entre diferentes componentes; aplicar conceitos de concorrência
+e processamento distribuído; implementar mecanismos de segurança e tolerância a falhas.
+
+3. FUNCIONAMENTO DO SISTEMA
+
+O funcionamento do HospedaSync é baseado na comunicação entre uma interface web, uma API Gateway e serviços responsáveis pelo 
+processamento das tarefas. O usuário acessa o site através do navegador e realiza uma pesquisa de hospedagem. A interface encaminha 
+a solicitação para a API Gateway, que recebe os dados, realiza as validações necessárias e coordena o processamento. Quando necessário,
+o Gateway pode encaminhar tarefas para processamento por meio de uma fila de mensagens. Os Workers são responsáveis por executar operações
+de processamento e retornar informações ao sistema. O resultado é disponibilizado para apresentação na interface web. O projeto também 
+possui uma área administrativa, que permite visualizar informações relacionadas ao funcionamento dos serviços.
+
+4. ARQUITETURA DO SISTEMA
+
+O HospedaSync utiliza uma arquitetura distribuída baseada na separação de responsabilidades entre serviços. Os principais componentes 
+são:
+
+4.1 FRONTEND
+
+Responsável pela interface visual e interação com os usuários. Tecnologias utilizadas: HTML5, CSS3, JavaScript, 
+Tailwind CSS e Chart.js. O frontend permite realizar pesquisas, visualizar resultados e acessar funcionalidades do sistema.
+
+4.2 API GATEWAY
+
+É o principal ponto de entrada das requisições do sistema. Suas responsabilidades incluem receber requisições HTTP, gerenciar 
+autenticação, validar informações, consultar serviços externos, coordenar tarefas, gerenciar comunicação com outros componentes e 
+disponibilizar informações administrativas. Tecnologias: Python, FastAPI, Uvicorn e Pydantic.
+
+4.3 WORKERS
+
+Os Workers são processos independentes responsáveis pelo processamento de tarefas. Sua utilização permite separar o processamento 
+das requisições recebidas pelo Gateway. O projeto possui um serviço Worker implementado com Python e FastAPI. No estado atual do 
+código, o processamento de cotação é simulado, com geração de valores estimados.
+
+4.4 REDIS
+
+O Redis é utilizado como mecanismo de apoio à coordenação dos serviços. Entre suas funcionalidades estão o controle de locks 
+distribuídos, o armazenamento temporário de informações e o apoio ao monitoramento dos Workers.
+
+4.5 RABBITMQ
+
+O RabbitMQ é utilizado no código como sistema de mensageria. Sua finalidade é permitir que tarefas sejam enviadas através de filas, 
+possibilitando comunicação assíncrona entre componentes. O Gateway possui implementação de publicação de mensagens. Entretanto, 
+a integração completa entre a fila e o Worker ainda precisa ser finalizada.
+
+4.6 POSTGRESQL
+
+O PostgreSQL é o banco de dados relacional definido na infraestrutura Docker. O projeto possui configuração de conexão e 
+modelo de histórico de tarefas utilizando SQLAlchemy. A integração da persistência ao fluxo principal ainda precisa ser concluída.
+
+4.7 NGINX
+
+O projeto possui configuração do Nginx para atuar como proxy reverso e permitir comunicação HTTPS. Essa configuração está 
+preparada nos arquivos do projeto, mas o serviço não está integrado ao Docker Compose atual.
+
+5. LINGUAGENS DE PROGRAMAÇÃO
+
+As principais linguagens utilizadas são Python, HTML, CSS e JavaScript. Python é utilizado no desenvolvimento do backend, 
+API Gateway, Workers e módulos responsáveis pela comunicação entre serviços. HTML é utilizado na estruturação das páginas da aplicação.
+CSS é responsável pela apresentação visual, organização e estilização das interfaces. JavaScript é utilizado para implementar 
+interações e funcionalidades dinâmicas no frontend.
+
+6. FRAMEWORKS E BIBLIOTECAS
+
+O projeto utiliza diferentes frameworks e bibliotecas para facilitar o desenvolvimento. FastAPI é o framework Python utilizado 
+para criação das APIs e gerenciamento das requisições HTTP. Uvicorn é o servidor ASGI utilizado para executar as aplicações FastAPI.
+Pydantic é utilizado para validação e estruturação dos dados recebidos pelas APIs. SQLAlchemy é o ORM utilizado para mapear estruturas
+de dados e permitir integração com bancos relacionais. Psycopg2 é o driver utilizado para comunicação entre Python e PostgreSQL. 
+Redis-py é a biblioteca responsável pela comunicação com o Redis. Pika é a biblioteca Python utilizada para comunicação com RabbitMQ 
+através do protocolo AMQP. HTTPX é utilizado para realizar requisições HTTP assíncronas. PyJWT é utilizado para 
+geração e validação de tokens JWT. Tailwind CSS é o framework CSS utilizado na estilização da interface. Chart.js é a 
+biblioteca JavaScript utilizada para criação de gráficos.
+
+7. BANCO DE DADOS E ARMAZENAMENTO
+
+O projeto utiliza PostgreSQL como banco de dados relacional. Sua finalidade é permitir o armazenamento estruturado de 
+informações e histórico de tarefas. O Redis complementa a infraestrutura oferecendo armazenamento temporário e mecanismos de coordenação
+distribuída. Essa combinação permite separar dados persistentes de informações temporárias utilizadas durante a execução do sistema.
+
+8. COMUNICAÇÃO ENTRE OS SERVIÇOS
+
+A comunicação entre os componentes ocorre principalmente através de dois mecanismos: HTTP/REST, utilizado para comunicação entre 
+aplicações e disponibilização de endpoints; e RabbitMQ/AMQP, utilizado para publicação assíncrona de tarefas através de filas.
+A utilização de comunicação assíncrona permite que o Gateway encaminhe tarefas sem precisar executar todo o processamento 
+diretamente na requisição do usuário. Essa abordagem contribui para a escalabilidade e organização do sistema.
+Observação: no código atual, a publicação no RabbitMQ existe, mas o consumidor da fila pelo Worker ainda não foi implementado.
+
+9. CONCEITOS DE SISTEMAS DISTRIBUÍDOS
+
+O HospedaSync apresenta diversos conceitos importantes da disciplina de Sistemas Distribuídos.
+
+9.1 DISTRIBUIÇÃO DE PROCESSAMENTO
+
+A aplicação separa o recebimento de requisições do processamento das tarefas, utilizando serviços independentes.
+
+9.2 CONCORRÊNCIA
+
+O sistema utiliza operações assíncronas e mecanismos de coordenação para permitir a execução de diferentes operações.
+
+9.3 EXCLUSÃO MÚTUA DISTRIBUÍDA
+
+O Redis é utilizado na implementação de locks distribuídos. Esses mecanismos ajudam a impedir que diferentes processos 
+executem simultaneamente operações que precisam de exclusividade.
+
+9.4 COMUNICAÇÃO ASSÍNCRONA
+
+O RabbitMQ permite organizar tarefas em filas de mensagens, reduzindo o acoplamento entre os componentes.
+
+9.5 TOLERÂNCIA A FALHAS
+
+O projeto implementa Circuit Breakers para controlar falhas de comunicação com serviços externos. Esse mecanismo evita que o 
+sistema continue realizando chamadas repetidas a serviços que apresentam problemas.
+
+9.6 ESCALABILIDADE
+
+A separação entre Gateway e Workers permite que a capacidade de processamento seja ampliada futuramente através da execução 
+de múltiplos Workers.
+
+9.7 MONITORAMENTO
+
+O sistema possui mecanismos de verificação de saúde e consulta do estado dos serviços. Também utiliza identificadores de rastreamento 
+para facilitar o acompanhamento das requisições.
+
+10. SEGURANÇA
+
+O HospedaSync possui mecanismos de segurança implementados no backend. JWT é utilizado para autenticação e identificação dos usuários.
+RBAC implementa controle de acesso baseado em papéis, permitindo restringir funcionalidades administrativas. HMAC é utilizado para 
+assinatura e verificação da integridade das mensagens. PBKDF2 é utilizado para derivação segura de hashes de senhas. O sistema 
+também possui registros de requisições e identificadores de rastreamento para auditoria. Esses mecanismos contribuem para proteger 
+o acesso e melhorar a rastreabilidade das operações.
+
+11. INFRAESTRUTURA E DEPLOY
+
+O projeto utiliza Docker e Docker Compose para organizar a execução dos serviços em contêineres independentes. O arquivo Docker 
+Compose configura API Gateway, Worker, PostgreSQL e Redis. Os serviços são organizados em uma rede Docker própria. O PostgreSQL 
+utiliza volume persistente para armazenamento dos dados. O projeto também possui documentação de implantação em AWS EC2, utilizando 
+uma instância Linux com Docker. Essa documentação representa uma possibilidade de implantação, não uma confirmação de que o 
+ambiente esteja atualmente ativo.
+
+12. PONTOS QUE PRECISAM DE EVOLUÇÃO
+
+Durante a análise do código-fonte foram identificados alguns pontos que precisam ser aprimorados: integrar o RabbitMQ ao Docker
+Compose; implementar o consumo das mensagens pelo Worker; finalizar o registro e heartbeat dos Workers; integrar efetivamente a 
+persistência de tarefas ao PostgreSQL; substituir a simulação de preços por fontes reais de cotação, quando houver integração 
+autorizada; integrar o Nginx à infraestrutura de execução; implementar testes automatizados de integração e concorrência; 
+melhorar o gerenciamento de segredos e configurações de segurança. Essas melhorias permitirão aproximar a implementação da 
+arquitetura distribuída proposta.
+
+13. CONCLUSÃO
+
+O HospedaSync é um projeto de aplicação web que utiliza conceitos de Sistemas Distribuídos para organizar a pesquisa e o processamento 
+de informações relacionadas a hospedagens. Sua arquitetura é baseada na separação de responsabilidades entre frontend, API Gateway, 
+Workers e serviços auxiliares. O projeto utiliza Python, FastAPI, Redis, RabbitMQ, PostgreSQL e Docker, além de mecanismos de 
+autenticação, controle de acesso, coordenação e tolerância a falhas. Do ponto de vista acadêmico, o HospedaSync demonstra como 
+diferentes componentes podem trabalhar em conjunto através de comunicação em rede e processamento distribuído. Apesar de possuir 
+integrações que ainda precisam ser finalizadas, sua estrutura apresenta uma base tecnológica adequada para a evolução de uma 
+aplicação distribuída.
