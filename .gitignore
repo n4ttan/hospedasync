@@ -11,3 +11,5 @@ deploy/nginx/certs/
 .env.aws
 deploy/aws/.env.aws
 *.pem
+
+deploy/tls/material/

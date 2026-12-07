@@ -20,10 +20,12 @@ from database import (init_db, SessionLocal, JobHistory, Hotel, get_db, get_read
 from lamport import merge_events
 from resilience import CircuitBreaker
 import sweeps
+import places
 import servicetoken
 import auth
 from auth import router as auth_router, require_role, check_service_headers
 from sweeps import EVENTS, router as sweeps_router
+from places import router as places_router
 from hotels import seed_if_empty, refresh_from_xotelo
 from distlock import acquire_lock, release_lock, is_locked, check_connection, list_locks
 
@@ -50,6 +52,7 @@ ADMIN = [Depends(require_role("admin"))]
 
 app.include_router(auth_router)
 app.include_router(sweeps_router, dependencies=ANALYST)
+app.include_router(places_router)
 
 ACTIVE_WORKERS = {}
 
@@ -69,6 +72,8 @@ _consumer_task = None
 @app.on_event("startup")
 async def startup_event():
     global _consumer_task
+    if os.getenv("ENFORCE_SECURITY_CONFIG") == "1":
+        auth.validate_security_config()
     # Inicializa as tabelas no PostgreSQL ao subir o Gateway
     try:
         init_db()
@@ -135,15 +140,60 @@ async def read_index():
         return FileResponse(str(index_file))
     return {"message": "HospedaSync API Gateway online."}
 
+
+@app.get("/login")
+async def read_login():
+    login_file = STATIC_DIR / "login.html"
+    if login_file.exists():
+        return FileResponse(str(login_file))
+    raise HTTPException(status_code=404, detail="Pagina de login nao encontrada.")
+
+
 @app.get("/health")
 def health():
     redis_ok = check_connection()
+    now = time.time()
+    active = sum(1 for v in ACTIVE_WORKERS.values() if now - v["last_seen"] < 15)
     return {
         "status": "UP",
         "service": "api-gateway",
-        "registered_workers": len(ACTIVE_WORKERS),
+        "registered_workers": active,
         "redis_lock_connection": "UP" if redis_ok else "DOWN",
         "rabbitmq": "UP" if sweeps.consumer_connected() else "DOWN",
+        "providers": places.provider_status(),
+    }
+
+
+@app.get("/api/system/status", dependencies=ANALYST)
+def system_status():
+    """Resumo de seguranca e tolerancia a falhas para o painel operacional."""
+    now = time.time()
+    workers = [
+        {
+            "worker_id": wid,
+            "endpoint": info["endpoint"],
+            "status": "HEALTHY",
+            "ttl_seconds": max(0, round(15 - (now - info["last_seen"]))),
+        }
+        for wid, info in sorted(ACTIVE_WORKERS.items())
+        if now - info["last_seen"] < 15
+    ]
+    breakers = places.provider_status() + [b.snapshot() for b in _BREAKERS.values()]
+    return {
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "security": {
+            "transport": "TLS 1.2/1.3 (Nginx + enlaces internos)",
+            "auth": "JWT HS256 + RBAC (traveler/analyst/admin)",
+            "password_hashing": "Argon2id",
+            "broker_integrity": "HMAC-SHA256 + TLS",
+        },
+        "fault_tolerance": {
+            "redis_lock": "ONLINE" if check_connection() else "DEGRADED",
+            "rabbitmq": "ONLINE" if sweeps.consumer_connected() else "DEGRADED",
+            "active_workers_count": len(workers),
+            "workers": workers,
+            "circuit_breakers": breakers,
+        },
     }
 
 @app.get("/locks/{hotel_name}", dependencies=ADMIN)
@@ -411,7 +461,11 @@ async def dispatch_job(req: TriggerJobRequest, db: Session = Depends(get_db)):
     }
 
     # Exclusao mutua por hotel_key; owner_id = job_id (so quem adquiriu libera).
-    if not acquire_lock(hotel_key, owner_id=job_id, ttl=LOCK_TTL_SECONDS):
+    try:
+        acquired = acquire_lock(hotel_key, owner_id=job_id, ttl=LOCK_TTL_SECONDS)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Servico de lock (Redis) indisponivel: {exc}")
+    if not acquired:
         EVENTS.log("lock_conflict", job_id=job_id, hotel_key=hotel_key)
         METRICS["dispatch_conflict_total"] += 1
         raise HTTPException(

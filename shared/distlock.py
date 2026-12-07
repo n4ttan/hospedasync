@@ -14,7 +14,12 @@ REDIS_URL = os.getenv("REDIS_URL", "redis://redis-lock:6379/0")
 LOCK_PREFIX = "lock:hospedasync:"
 DEFAULT_TTL = 15
 
-_client = redis.Redis.from_url(REDIS_URL, decode_responses=True, socket_timeout=3, socket_connect_timeout=3)
+_redis_kwargs = {"decode_responses": True, "socket_timeout": 3, "socket_connect_timeout": 3}
+_ca_file = os.getenv("TLS_CA_FILE") or os.getenv("SSL_CERT_FILE")
+if REDIS_URL.startswith("rediss://") and _ca_file:
+    _redis_kwargs.update({"ssl_ca_certs": _ca_file, "ssl_cert_reqs": "required", "ssl_check_hostname": True})
+
+_client = redis.Redis.from_url(REDIS_URL, **_redis_kwargs)
 
 # Script Lua para liberacao atomica: so remove a chave se o valor
 # armazenado ainda for igual ao owner_id informado. Isso evita que um

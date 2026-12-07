@@ -2,7 +2,7 @@
 # Demonstracao da camada de Coordenacao (eleicao Bully + exclusao mutua via Redis).
 # Uso: bash scripts/demo_coordenacao.sh   (precisa de docker compose e curl)
 set -u
-GW=${GATEWAY_URL:-http://localhost:8000}
+GW=${GATEWAY_URL:-https://localhost}
 source "$(dirname "$0")/_auth.sh"
 DEMO_HOTEL="Hotel Copacabana Palace"
 body() { printf '{"hotel_name":"%s","checkin_date":"2026-12-20","checkout_date":"2026-12-23"}' "$1"; }

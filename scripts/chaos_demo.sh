@@ -24,14 +24,17 @@
 # ATENCAO: derruba containers de verdade. Rode apenas em ambiente de demonstracao.
 set -u
 
-GW=${GATEWAY_URL:-http://localhost:8000}
+GW=${GATEWAY_URL:-https://localhost}
 MQ_USER=${RABBITMQ_USER:-hospeda}
 MQ_PASS=${RABBITMQ_PASS:-hospeda-mq-pass}
-MQ_API=${RABBITMQ_API:-http://localhost:15672}
+MQ_API=${RABBITMQ_API:-http://localhost:15673}
 SWEEP_INTERVAL=${SWEEP_INTERVAL_SECONDS:-120}
 TOKEN=${TOKEN:-}
 LOGIN_DONE=0
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+CA_FILE=${TLS_CA_FILE:-$ROOT/deploy/tls/material/ca.pem}
+CURL_TLS=(); [ -f "$CA_FILE" ] && CURL_TLS=(--cacert "$CA_FILE")
+[ "${CURL_INSECURE:-}" = 1 ] && CURL_TLS=(-k)
 WORKERS=(hospeda_worker_01 hospeda_worker_02 hospeda_worker_03)
 INFRA=(hospeda_rabbitmq hospeda_redis_lock hospeda_db)
 
@@ -71,6 +74,7 @@ _from_env_file() { grep -E "^$1=" "$_HS_ENV" 2>/dev/null | cut -d= -f2-; }
 [ -z "${ADMIN_USER:-}" ] && ADMIN_USER=$(_from_env_file ADMIN_USER)
 [ -z "${ADMIN_PASSWORD:-}" ] && ADMIN_PASSWORD=$(_from_env_file ADMIN_PASSWORD)
 export ADMIN_USER ADMIN_PASSWORD
+[ -z "${REDIS_PASSWORD:-}" ] && REDIS_PASSWORD=$(_from_env_file REDIS_PASSWORD)
 [ -z "${RABBITMQ_PASS:-}" ] && RABBITMQ_PASS=$(_from_env_file RABBITMQ_PASS)
 [ -z "${RABBITMQ_USER:-}" ] && RABBITMQ_USER=$(_from_env_file RABBITMQ_USER)
 MQ_USER=${RABBITMQ_USER:-$MQ_USER}; MQ_PASS=${RABBITMQ_PASS:-$MQ_PASS}
@@ -79,7 +83,7 @@ login() {
   [ -n "$TOKEN" ] && [ "$LOGIN_DONE" = 0 ] && return 0   # TOKEN dado pelo usuario: nao renova
   if [ -n "${ADMIN_USER:-}" ] && [ -n "${ADMIN_PASSWORD:-}" ]; then
     local out
-    out=$(curl -s -m 10 -X POST "$GW/auth/login" -H 'Content-Type: application/json' \
+    out=$(curl "${CURL_TLS[@]}" -s -m 10 -X POST "$GW/auth/login" -H 'Content-Type: application/json' \
       -d "$(python3 -c 'import json,os;print(json.dumps({"username":os.environ["ADMIN_USER"],"password":os.environ["ADMIN_PASSWORD"]}))')")
     local t
     t=$(printf '%s' "$out" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null)
@@ -92,8 +96,8 @@ login() {
 }
 
 api() {  # curl com timeout e Authorization quando houver token
-  if [ -n "$TOKEN" ]; then curl -s -m "${API_TIMEOUT:-10}" -H "Authorization: Bearer $TOKEN" "$@"
-  else curl -s -m "${API_TIMEOUT:-10}" "$@"; fi
+  if [ -n "$TOKEN" ]; then curl "${CURL_TLS[@]}" -s -m "${API_TIMEOUT:-10}" -H "Authorization: Bearer $TOKEN" "$@"
+  else curl "${CURL_TLS[@]}" -s -m "${API_TIMEOUT:-10}" "$@"; fi
 }
 
 pyj() {  # pyj '<expressao em d>' : le JSON do stdin; vazio se invalido
@@ -120,9 +124,9 @@ container_healthy() {
   st=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$1" 2>/dev/null)
   [ "$st" = healthy ] || [ "$st" = running ]
 }
-redis_ok()  { [ "$(docker exec hospeda_redis_lock redis-cli ping 2>/dev/null)" = PONG ]; }
+redis_ok()  { [ "$(docker exec hospeda_redis_lock redis-cli --tls --cacert /run/hospeda-tls/ca.pem -a "${REDIS_PASSWORD:-}" --no-auth-warning ping 2>/dev/null)" = PONG ]; }
 pg_ok()     { docker exec hospeda_db pg_isready -U postgres -d hospedasync_db >/dev/null 2>&1; }
-gw_ok()     { curl -sf -m "${GW_OK_TIMEOUT:-3}" "$GW/health" >/dev/null; }
+gw_ok()     { curl "${CURL_TLS[@]}" -sf -m "${GW_OK_TIMEOUT:-3}" "$GW/health" >/dev/null; }
 nodes_ok()  { [ "$(api "$GW/registry/nodes" | pyj 'd["count"]')" = 3 ]; }
 cluster_ok() { gw_ok && nodes_ok && [ "$(consensus)" = True ]; }
 
@@ -150,8 +154,14 @@ except Exception:
     print("? ?")' "$1"
 }
 
-dlq_count() {  # mensagens na DLQ; 0 se a fila nao existe; ? se a API nao responde
-  curl -s -m 8 -u "$MQ_USER:$MQ_PASS" "$MQ_API/api/queues/%2F/hospeda.scrape.dead" | python3 -c '
+dlq_count() {  # mensagens na DLQ; 0 se a fila nao existe; ? se nao responde
+  local out
+  out=$(docker exec hospeda_rabbitmq rabbitmqctl list_queues -q name messages 2>/dev/null || true)
+  if [ -n "$out" ]; then
+    printf '%s\n' "$out" | awk '$1=="hospeda.scrape.dead"{found=1; print $2} END{if(!found) print 0}'
+    return 0
+  fi
+  curl "${CURL_TLS[@]}" -s -m 8 -u "$MQ_USER:$MQ_PASS" "$MQ_API/api/queues/%2F/hospeda.scrape.dead" | python3 -c '
 import sys,json
 try:
     d=json.load(sys.stdin)
@@ -282,7 +292,7 @@ exp3() {
   obs "durante a queda: POST /sweeps deve devolver 503 e /health continuar respondendo"
   local gwlive=0
   while [ $((SECONDS - t0)) -lt 20 ]; do
-    h=$(curl -s -m 3 "$GW/health" | pyj 'd["rabbitmq"]')
+    h=$(curl "${CURL_TLS[@]}" -s -m 3 "$GW/health" | pyj 'd["rabbitmq"]')
     [ -n "$h" ] && gwlive=1
     start_sweep 15; code=$SW_CODE
     info "t=$((SECONDS - t0))s  /health.rabbitmq=${h:-sem resposta}  POST /sweeps -> HTTP $code"
@@ -375,8 +385,14 @@ exp5() {
   while [ $n -lt 30 ] && [ $opened -lt 3 ]; do
     n=$((n + 1)); dispatch_fresh >/dev/null
     opened=0
-    for p in 8001 8002 8003; do
-      st=$(curl -s -m 5 "${WORKER_HEALTH_BASE:-http://localhost}:$((p + ${WORKER_PORT_OFFSET:-0}))/health" | pyj 'd.get("xotelo_breaker",{}).get("state","?")')
+    local wid idx
+    for idx in 1 2 3; do
+      if [ -n "${WORKER_HEALTH_BASE:-}" ]; then
+        p=$((8000 + idx))
+        st=$(curl "${CURL_TLS[@]}" -s -m 5 "${WORKER_HEALTH_BASE}:$((p + ${WORKER_PORT_OFFSET:-0}))/health" | pyj 'd.get("xotelo_breaker",{}).get("state","?")')
+      else
+        st=$(docker exec "hospeda_worker_0${idx}" python -c "import os,ssl,urllib.request; ctx=ssl.create_default_context(cafile='/tls/ca.pem'); print(urllib.request.urlopen('https://localhost:%s/health' % os.environ['PORT'], context=ctx, timeout=3).read().decode())" 2>/dev/null | pyj 'd.get("xotelo_breaker",{}).get("state","?")')
+      fi
       [ "$st" = "open" ] && opened=$((opened + 1))
     done
   done
@@ -408,7 +424,7 @@ exp6() {
   obs "durante a queda: /health do gateway deve continuar respondendo"
   while [ $((SECONDS - t0)) -lt 15 ]; do
     total=$((total + 1))
-    if curl -sf --retry "${GW_PROBE_RETRIES:-0}" --retry-all-errors -m "${GW_OK_TIMEOUT:-3}" "$GW/health" >/dev/null; then up=$((up + 1)); fi
+    if curl "${CURL_TLS[@]}" -sf --retry "${GW_PROBE_RETRIES:-0}" --retry-all-errors -m "${GW_OK_TIMEOUT:-3}" "$GW/health" >/dev/null; then up=$((up + 1)); fi
     sleep 2
   done
   info "/health respondeu $up/$total vezes durante a queda"

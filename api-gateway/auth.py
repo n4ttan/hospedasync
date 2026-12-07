@@ -14,17 +14,21 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from sqlalchemy import Column, Integer, String, Boolean, DateTime
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from database import Base, SessionLocal, ReplicaSessionLocal
 import servicetoken
 
 log = logging.getLogger("auth")
-ROLES = ("analyst", "admin")
+ROLES = ("traveler", "analyst", "admin")
+_ROLE_LEVEL = {name: idx for idx, name in enumerate(ROLES, start=1)}
 ALGO = "HS256"
+JWT_ISSUER = os.getenv("JWT_ISSUER", "hospedasync-gateway")
+JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "hospedasync-api")
 JWT_TTL_MINUTES = int(os.getenv("JWT_TTL_MINUTES", "30"))
 MIN_PASSWORD = 10
+MIN_SECRET_LEN = 16
 MAX_FAILS, WINDOW = 5, 60
 
 JWT_SECRET = os.getenv("JWT_SECRET")
@@ -73,10 +77,28 @@ def verify_password(p: str, h: str) -> bool:
         return False
 
 
+def validate_security_config() -> None:
+    """Valida segredos obrigatorios em producao; falha fechada se ausentes ou curtos."""
+    jwt_secret = os.getenv("JWT_SECRET", "")
+    service_secret = os.getenv("SERVICE_SECRET", "")
+    if len(jwt_secret) < MIN_SECRET_LEN:
+        raise RuntimeError("JWT_SECRET ausente ou menor que 16 caracteres.")
+    if len(service_secret) < MIN_SECRET_LEN:
+        raise RuntimeError("SERVICE_SECRET ausente ou menor que 16 caracteres.")
+
+
 def create_token(username: str, role: str):
     now = int(time.time())
     ttl = JWT_TTL_MINUTES * 60
-    claims = {"sub": username, "role": role, "iat": now, "exp": now + ttl, "jti": uuid.uuid4().hex}
+    claims = {
+        "sub": username,
+        "role": role,
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "iat": now,
+        "exp": now + ttl,
+        "jti": uuid.uuid4().hex,
+    }
     return jwt.encode(claims, JWT_SECRET, algorithm=ALGO), ttl
 
 
@@ -110,10 +132,15 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class RegisterRequest(BaseModel):
+    username: str
+    password: str
+
+
 class CreateUserRequest(BaseModel):
     username: str
     password: str
-    role: str = "analyst"
+    role: str = "traveler"
 
 
 # ---------- dependencias ----------
@@ -136,8 +163,14 @@ def current_user(creds: HTTPAuthorizationCredentials = Depends(_bearer),
     if creds is None or creds.scheme.lower() != "bearer":
         raise bad
     try:
-        claims = jwt.decode(creds.credentials, JWT_SECRET, algorithms=[ALGO],
-                            options={"require": ["exp", "sub", "iat", "jti"]})
+        claims = jwt.decode(
+            creds.credentials,
+            JWT_SECRET,
+            algorithms=[ALGO],
+            issuer=JWT_ISSUER,
+            audience=JWT_AUDIENCE,
+            options={"require": ["exp", "sub", "iat", "jti", "iss", "aud"]},
+        )
     except jwt.PyJWTError:
         raise bad
     try:
@@ -154,9 +187,7 @@ def require_role(role: str):
         raise ValueError(role)
 
     def dep(user: User = Depends(current_user)) -> User:
-        if role == "analyst" and user.role in ("analyst", "admin"):
-            return user
-        if user.role == role:
+        if _ROLE_LEVEL.get(user.role, 0) >= _ROLE_LEVEL[role]:
             return user
         raise HTTPException(403, "Permissao insuficiente")
     return dep
@@ -196,24 +227,97 @@ def seed_admin(db: Session) -> bool:
     return True
 
 
+def _validate_credentials(username: str, password: str) -> str:
+    clean = username.strip()
+    if len(clean) < 2 or len(clean) > 64:
+        raise HTTPException(422, "username deve ter entre 2 e 64 caracteres")
+    if len(password) < MIN_PASSWORD:
+        raise HTTPException(422, f"Senha deve ter ao menos {MIN_PASSWORD} caracteres")
+    return clean
+
+
+def provision_user(db: Session, username: str, password: str, role: str, *, update: bool = False) -> tuple[User, bool]:
+    """Cria (ou atualiza com update=True) usuario no PostgreSQL. Retorna (user, created)."""
+    clean = username.strip()
+    if len(clean) < 2 or len(clean) > 64:
+        raise ValueError("username deve ter entre 2 e 64 caracteres")
+    if len(password) < MIN_PASSWORD:
+        raise ValueError(f"Senha deve ter ao menos {MIN_PASSWORD} caracteres")
+    if role not in ROLES:
+        raise ValueError(f"role deve ser um de {ROLES}")
+    ensure_table(db)
+    existing = db.query(User).filter(User.username == clean).first()
+    if existing:
+        if not update:
+            raise FileExistsError(f"Usuario '{clean}' ja existe")
+        existing.password_hash = hash_password(password)
+        existing.role = role
+        existing.disabled = False
+        db.commit()
+        return existing, False
+    user = User(username=clean, password_hash=hash_password(password), role=role)
+    db.add(user)
+    db.commit()
+    return user, True
+
+
 # ---------- rotas ----------
+@router.post("/auth/register", status_code=201)
+def register(req: RegisterRequest, db: Session = Depends(get_session)):
+    username = _validate_credentials(req.username, req.password)
+    try:
+        if db.query(User).filter(User.username == username).first():
+            raise HTTPException(409, "Usuario ja existe")
+        db.add(User(username=username, password_hash=hash_password(req.password), role="traveler"))
+        db.commit()
+    except HTTPException:
+        raise
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Usuario ja existe")
+    except DBAPIError:
+        db.rollback()
+        raise HTTPException(503, "Banco indisponivel")
+    token, ttl = create_token(username, "traveler")
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": ttl,
+        "role": "traveler",
+        "username": username,
+    }
+
+
 @router.post("/auth/login")
 def login(req: LoginRequest, request: Request, db: Session = Depends(get_session)):
     key = _key(request, req.username)
     _check_rate(key)
-    user = db.query(User).filter(User.username == req.username).first()
+    try:
+        user = db.query(User).filter(User.username == req.username).first()
+    except DBAPIError:
+        user = _user_from_replica(req.username)
     ok = verify_password(req.password, user.password_hash if user else _DUMMY_HASH)
     if not (user and ok) or user.disabled:
         _FAILS[key].append(time.monotonic())
         raise HTTPException(401, "Credenciais invalidas")
     _FAILS.pop(key, None)
     token, ttl = create_token(user.username, user.role)
-    return {"access_token": token, "token_type": "bearer", "expires_in": ttl, "role": user.role}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": ttl,
+        "role": user.role,
+        "username": user.username,
+    }
 
 
 @router.get("/auth/me")
 def me(user: User = Depends(current_user)):
-    return {"username": user.username, "role": user.role}
+    return {
+        "username": user.username,
+        "role": user.role,
+        "user": {"username": user.username, "role": user.role},
+    }
 
 
 @router.post("/auth/users", status_code=201)
@@ -230,3 +334,21 @@ def create_user(req: CreateUserRequest, _: User = Depends(require_role("admin"))
     db.add(User(username=req.username, password_hash=hash_password(req.password), role=req.role))
     db.commit()
     return {"username": req.username, "role": req.role}
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Provisiona usuario local no PostgreSQL.")
+    parser.add_argument("--username", required=True)
+    parser.add_argument("--password", required=True)
+    parser.add_argument("--role", default="traveler", choices=ROLES)
+    parser.add_argument("--update", action="store_true")
+    args = parser.parse_args()
+    session = SessionLocal()
+    try:
+        user, created = provision_user(session, args.username, args.password, args.role, update=args.update)
+        action = "criado" if created else "atualizado"
+        print(f"Usuario '{user.username}' ({user.role}) {action}.")
+    finally:
+        session.close()

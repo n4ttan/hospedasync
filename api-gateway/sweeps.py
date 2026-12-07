@@ -45,7 +45,12 @@ def consumer_connected() -> bool:
 def get_redis():
     global _redis
     if _redis is None:
-        _redis = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://redis-lock:6379/0"), decode_responses=True)
+        url = os.getenv("REDIS_URL", "redis://redis-lock:6379/0")
+        kw = {"decode_responses": True}
+        cafile = os.getenv("TLS_CA_FILE") or os.getenv("SSL_CERT_FILE")
+        if url.startswith("rediss://") and cafile:
+            kw.update({"ssl_ca_certs": cafile, "ssl_cert_reqs": "required", "ssl_check_hostname": True})
+        _redis = redis.Redis.from_url(url, **kw)
     return _redis
 
 
@@ -60,14 +65,14 @@ class SweepRequest(BaseModel):
 async def _open_connection():
     """Conexao simples (nao-robust): connect_robust engole o cancelamento durante a conexao inicial e
     trava o shutdown; aqui o proprio loop do consumidor cuida de reconectar."""
-    return await aio_pika.connect(mq.RABBITMQ_URL, timeout=5)
+    return await aio_pika.connect(mq.RABBITMQ_URL, timeout=5, ssl_context=mq.ssl_context_for(mq.RABBITMQ_URL))
 
 
 async def publish_jobs(jobs: list):
-    """Publica os jobs no broker (conexao curta). Levanta excecao se o broker estiver fora."""
+    """Publica os jobs no broker (conexao curta, publisher confirms). Levanta excecao se o broker estiver fora."""
     conn = await asyncio.wait_for(_open_connection(), timeout=8)
     try:
-        channel = await conn.channel()
+        channel = await conn.channel(publisher_confirms=True)
         await mq.declare_topology(channel)
         for job in jobs:
             await mq.publish_json(channel, mq.JOBS_QUEUE, job)

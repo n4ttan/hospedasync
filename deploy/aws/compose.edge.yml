@@ -1,18 +1,37 @@
 # EC2-1 "edge": nginx (TLS) + api-gateway + rabbitmq + redis-lock.
 # Uso (na raiz do repo):  docker compose -f deploy/aws/compose.edge.yml --env-file .env.aws up --build -d
-# Certificado em deploy/nginx/certs (scripts/gen_selfsigned_cert.sh <IP_PUBLICO>).
+# Certificados gerados com: EDGE_IP=... WA_IP=... WB_IP=... bash scripts/gen_tls.sh <PUBLIC_IP> [DNS]
 services:
   redis-lock:
     restart: unless-stopped
     image: redis:7-alpine
     container_name: hospeda_redis_lock
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?defina no .env.aws}"]
+    entrypoint: ["/bin/sh", "/service-entrypoint.sh", "redis", "docker-entrypoint.sh"]
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?defina no .env.aws}
+      - --tls-port
+      - "6379"
+      - --port
+      - "0"
+      - --tls-cert-file
+      - /run/hospeda-tls/cert.pem
+      - --tls-key-file
+      - /run/hospeda-tls/key.pem
+      - --tls-ca-cert-file
+      - /run/hospeda-tls/ca.pem
+      - --tls-auth-clients
+      - "no"
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD:?defina no .env.aws}
     ports:
       - "${EDGE_IP:?defina EDGE_IP}:6379:6379"
+    volumes:
+      - ../tls/service-entrypoint.sh:/service-entrypoint.sh:ro
+      - ../tls/material/redis-lock:/tls:ro
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD --no-auth-warning ping | grep -q PONG"]
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /run/hospeda-tls/ca.pem -a $$REDIS_PASSWORD --no-auth-warning ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -23,6 +42,8 @@ services:
     restart: unless-stopped
     image: rabbitmq:3.13-management-alpine
     container_name: hospeda_rabbitmq
+    entrypoint: ["/bin/sh", "/service-entrypoint.sh", "rabbitmq", "docker-entrypoint.sh"]
+    command: ["rabbitmq-server"]
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-hospeda}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?defina no .env.aws}
@@ -30,6 +51,12 @@ services:
       - "${EDGE_IP}:5672:5672"
       # painel de gerenciamento so no loopback (acesso por tunel SSH)
       - "127.0.0.1:15672:15672"
+      - "127.0.0.1:15673:15673"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ../tls/service-entrypoint.sh:/service-entrypoint.sh:ro
+      - ../tls/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ../tls/material/rabbitmq:/tls:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -44,28 +71,35 @@ services:
       dockerfile: api-gateway/Dockerfile
     container_name: hospeda_gateway
     restart: unless-stopped
+    entrypoint: ["/bin/sh", "/python-entrypoint.sh"]
     ports:
       # IP privado: os workers (outras EC2) chamam o gateway aqui; o mundo entra pelo nginx
       - "${EDGE_IP}:8000:8000"
       - "127.0.0.1:8000:8000"
     environment:
-      - WORKER_SERVICE_URL=http://${WA_IP:?defina WA_IP}:8001
-      - DATABASE_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD:?defina no .env.aws}@${WA_IP}:5432/hospedasync_db
-      - DATABASE_REPLICA_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@${WB_IP:?defina WB_IP}:5432/hospedasync_db
+      - PORT=8000
+      - WORKER_SERVICE_URL=https://${WA_IP:?defina WA_IP}:8001
+      - DATABASE_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD:?defina no .env.aws}@${WA_IP}:5432/hospedasync_db?sslmode=verify-full&sslrootcert=/tls/ca.pem
+      - DATABASE_REPLICA_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@${WB_IP:?defina WB_IP}:5432/hospedasync_db?sslmode=verify-full&sslrootcert=/tls/ca.pem
       - JWT_SECRET=${JWT_SECRET:?defina no .env.aws}
       - JWT_TTL_MINUTES=${JWT_TTL_MINUTES:-30}
       - SERVICE_SECRET=${SERVICE_SECRET:?defina no .env.aws}
       - ADMIN_USER=${ADMIN_USER:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?defina no .env.aws}
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-lock:6379/0
-      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS}@rabbitmq:5672/
+      - REDIS_URL=rediss://:${REDIS_PASSWORD}@redis-lock:6379/0
+      - RABBITMQ_URL=amqps://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS}@rabbitmq:5672/
+      - TLS_CA_FILE=/tls/ca.pem
+      - ENFORCE_SECURITY_CONFIG=1
+    volumes:
+      - ../tls/python-entrypoint.sh:/python-entrypoint.sh:ro
+      - ../tls/material/api-gateway:/tls:ro
     depends_on:
       redis-lock:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import ssl, urllib.request; ctx=ssl.create_default_context(cafile='/tls/ca.pem'); urllib.request.urlopen('https://localhost:8000/health', context=ctx, timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -82,7 +116,7 @@ services:
       - "443:443"
     volumes:
       - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ../nginx/certs:/etc/nginx/certs:ro
+      - ../tls/material/edge:/etc/nginx/certs:ro
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -92,3 +126,6 @@ services:
 networks:
   hospeda-net:
     driver: bridge
+
+volumes:
+  rabbitmq_data:

@@ -64,9 +64,11 @@ def _redis_client():
     global _redis
     if _redis is None:
         import redis
-        _redis = redis.Redis.from_url(
-            REDIS_URL, decode_responses=True, socket_connect_timeout=1, socket_timeout=1
-        )
+        kw = {"decode_responses": True, "socket_connect_timeout": 1, "socket_timeout": 1}
+        cafile = os.getenv("TLS_CA_FILE") or os.getenv("SSL_CERT_FILE")
+        if REDIS_URL.startswith("rediss://") and cafile:
+            kw.update({"ssl_ca_certs": cafile, "ssl_cert_reqs": "required", "ssl_check_hostname": True})
+        _redis = redis.Redis.from_url(REDIS_URL, **kw)
     return _redis
 
 

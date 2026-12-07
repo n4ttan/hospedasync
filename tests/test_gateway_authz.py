@@ -10,7 +10,10 @@ from conftest import signed_headers
 GATEWAY = Path(__file__).resolve().parent.parent / "api-gateway" / "main.py"
 
 ANALYST_ROUTES = [("GET", "/hotels"), ("GET", "/history"), ("GET", "/registry/nodes"),
-                  ("POST", "/jobs/dispatch"), ("POST", "/sweeps"), ("GET", "/sweeps/x")]
+                  ("POST", "/jobs/dispatch"), ("POST", "/sweeps"), ("GET", "/sweeps/x"),
+                  ("GET", "/api/system/status")]
+TRAVELER_ROUTES = [("GET", "/api/hotels/search?checkin=2026-12-10&checkout=2026-12-12"),
+                   ("GET", "/api/nearby?lat=-21.787&lon=-46.561&radius=1000")]
 ADMIN_ROUTES = [("GET", "/locks"), ("GET", "/locks/abc"), ("GET", "/coordination/status"),
                 ("GET", "/coordination/events"), ("POST", "/hotels/refresh")]
 
@@ -31,17 +34,47 @@ def real_app(monkeypatch):
     return mod
 
 
-@pytest.mark.parametrize("method,path", ANALYST_ROUTES + ADMIN_ROUTES)
+@pytest.mark.parametrize("method,path", ANALYST_ROUTES + ADMIN_ROUTES + TRAVELER_ROUTES)
 def test_protected_routes_reject_anonymous(real_app, method, path):
     with TestClient(real_app.app) as c:
         r = c.request(method, path, json={} if method == "POST" else None)
     assert r.status_code == 401, f"{method} {path} deveria exigir token"
 
 
-@pytest.mark.parametrize("path", ["/health", "/"])
+@pytest.mark.parametrize("path", ["/health", "/", "/login"])
 def test_public_routes_stay_public(real_app, path):
     with TestClient(real_app.app) as c:
         assert c.get(path).status_code == 200
+
+
+def test_traveler_forbidden_on_ops_routes(real_app):
+    import auth
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    auth.User.__table__.create(bind=eng)
+    S = sessionmaker(bind=eng)
+
+    def _sess():
+        s = S()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    real_app.app.dependency_overrides[auth.get_session] = _sess
+    try:
+        with TestClient(real_app.app) as c:
+            reg = c.post("/auth/register", json={"username": "viajante_ro", "password": "senha-segura-123"})
+            assert reg.status_code == 201
+            hdrs = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+            for method, path in ANALYST_ROUTES + ADMIN_ROUTES:
+                r = c.request(method, path, headers=hdrs, json={} if method == "POST" else None)
+                assert r.status_code == 403, f"traveler deveria receber 403 em {method} {path}, recebeu {r.status_code}"
+    finally:
+        real_app.app.dependency_overrides.pop(auth.get_session, None)
 
 
 def test_registry_rejects_unsigned_node(real_app):

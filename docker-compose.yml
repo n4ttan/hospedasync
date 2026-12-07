@@ -8,6 +8,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env (bash scripts/gen_env.sh)}
       REPLICATOR_PASSWORD: ${REPLICATOR_PASSWORD:?defina no .env}
+    entrypoint: ["/bin/sh", "/service-entrypoint.sh", "postgres", "docker-entrypoint.sh"]
     command: >
       postgres
       -c wal_level=replica
@@ -15,11 +16,17 @@ services:
       -c max_replication_slots=10
       -c hot_standby=on
       -c wal_keep_size=256MB
-    ports:
-      - "127.0.0.1:5432:5432"
+      -c ssl=on
+      -c ssl_cert_file=/run/hospeda-tls/cert.pem
+      -c ssl_key_file=/run/hospeda-tls/key.pem
+      -c ssl_ca_file=/run/hospeda-tls/ca.pem
+      -c hba_file=/etc/postgresql/pg_hba.conf
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./deploy/postgres/01-replicator.sh:/docker-entrypoint-initdb.d/01-replicator.sh:ro
+      - ./deploy/tls/service-entrypoint.sh:/service-entrypoint.sh:ro
+      - ./deploy/tls/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./deploy/tls/material/postgres-db:/tls:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d hospedasync_db"]
       interval: 5s
@@ -37,11 +44,11 @@ services:
       REPLICATOR_PASSWORD: ${REPLICATOR_PASSWORD:?defina no .env}
       PRIMARY_HOST: postgres-db
     entrypoint: ["/bin/sh", "/replica-entrypoint.sh"]
-    ports:
-      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_replica_data:/var/lib/postgresql/data
       - ./deploy/postgres/replica-entrypoint.sh:/replica-entrypoint.sh:ro
+      - ./deploy/tls/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./deploy/tls/material/postgres-replica:/tls:ro
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -57,16 +64,33 @@ services:
     restart: unless-stopped
     image: redis:7-alpine
     container_name: hospeda_redis_lock
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?defina no .env}"]
+    entrypoint: ["/bin/sh", "/service-entrypoint.sh", "redis", "docker-entrypoint.sh"]
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?defina no .env}
+      - --tls-port
+      - "6379"
+      - --port
+      - "0"
+      - --tls-cert-file
+      - /run/hospeda-tls/cert.pem
+      - --tls-key-file
+      - /run/hospeda-tls/key.pem
+      - --tls-ca-cert-file
+      - /run/hospeda-tls/ca.pem
+      - --tls-auth-clients
+      - "no"
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD --no-auth-warning ping | grep -q PONG"]
+      test: ["CMD-SHELL", "redis-cli --tls --cacert /run/hospeda-tls/ca.pem -a $$REDIS_PASSWORD --no-auth-warning ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD:?defina no .env}
-    ports:
-      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./deploy/tls/service-entrypoint.sh:/service-entrypoint.sh:ro
+      - ./deploy/tls/material/redis-lock:/tls:ro
     networks:
       - hospeda-net
 
@@ -74,12 +98,16 @@ services:
     restart: unless-stopped
     image: rabbitmq:3.13-management-alpine
     container_name: hospeda_rabbitmq
+    entrypoint: ["/bin/sh", "/service-entrypoint.sh", "rabbitmq", "docker-entrypoint.sh"]
+    command: ["rabbitmq-server"]
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-hospeda}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?defina no .env}
-    ports:
-      - "127.0.0.1:5672:5672"
-      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./deploy/tls/service-entrypoint.sh:/service-entrypoint.sh:ro
+      - ./deploy/tls/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./deploy/tls/material/rabbitmq:/tls:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -93,19 +121,24 @@ services:
       context: .
       dockerfile: api-gateway/Dockerfile
     container_name: hospeda_gateway
-    ports:
-      - "127.0.0.1:8000:8000"
+    entrypoint: ["/bin/sh", "/python-entrypoint.sh"]
     environment:
-      - WORKER_SERVICE_URL=http://worker-01:8001
-      - DATABASE_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@postgres-db:5432/hospedasync_db
-      - DATABASE_REPLICA_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@postgres-replica:5432/hospedasync_db
+      - PORT=8000
+      - WORKER_SERVICE_URL=https://worker-01:8001
+      - DATABASE_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@postgres-db:5432/hospedasync_db?sslmode=verify-full&sslrootcert=/tls/ca.pem
+      - DATABASE_REPLICA_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@postgres-replica:5432/hospedasync_db?sslmode=verify-full&sslrootcert=/tls/ca.pem
       - JWT_SECRET=${JWT_SECRET:?defina no .env}
       - JWT_TTL_MINUTES=${JWT_TTL_MINUTES:-30}
       - SERVICE_SECRET=${SERVICE_SECRET:?defina no .env}
       - ADMIN_USER=${ADMIN_USER:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?defina no .env}
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-lock:6379/0
-      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS:?defina no .env}@rabbitmq:5672/
+      - REDIS_URL=rediss://:${REDIS_PASSWORD}@redis-lock:6379/0
+      - RABBITMQ_URL=amqps://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS:?defina no .env}@rabbitmq:5672/
+      - TLS_CA_FILE=/tls/ca.pem
+      - ENFORCE_SECURITY_CONFIG=1
+    volumes:
+      - ./deploy/tls/python-entrypoint.sh:/python-entrypoint.sh:ro
+      - ./deploy/tls/material/api-gateway:/tls:ro
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -115,7 +148,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import ssl, urllib.request; ctx=ssl.create_default_context(cafile='/tls/ca.pem'); urllib.request.urlopen('https://localhost:8000/health', context=ctx, timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -128,18 +161,21 @@ services:
       context: .
       dockerfile: workers/Dockerfile
     container_name: hospeda_worker_01
-    ports:
-      - "127.0.0.1:8001:8001"
+    entrypoint: ["/bin/sh", "/python-entrypoint.sh"]
     environment:
-      - GATEWAY_URL=http://api-gateway:8000
+      - GATEWAY_URL=https://api-gateway:8000
       - WORKER_ID=worker-01
       - PORT=8001
-      - SELF_URL=http://worker-01:8001
-      - PEER_WORKERS=http://worker-02:8002,http://worker-03:8003
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-lock:6379/0
-      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS:?defina no .env}@rabbitmq:5672/
+      - SELF_URL=https://worker-01:8001
+      - PEER_WORKERS=https://worker-02:8002,https://worker-03:8003
+      - REDIS_URL=rediss://:${REDIS_PASSWORD}@redis-lock:6379/0
+      - RABBITMQ_URL=amqps://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS:?defina no .env}@rabbitmq:5672/
       - SWEEP_INTERVAL_SECONDS=${SWEEP_INTERVAL_SECONDS:-120}
       - SERVICE_SECRET=${SERVICE_SECRET:?defina no .env}
+      - TLS_CA_FILE=/tls/ca.pem
+    volumes:
+      - ./deploy/tls/python-entrypoint.sh:/python-entrypoint.sh:ro
+      - ./deploy/tls/material/worker-01:/tls:ro
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -149,7 +185,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import os,urllib.request; urllib.request.urlopen('http://localhost:%s/health' % os.environ['PORT'], timeout=3)\""]
+      test: ["CMD-SHELL", "python -c \"import os,ssl,urllib.request; ctx=ssl.create_default_context(cafile='/tls/ca.pem'); urllib.request.urlopen('https://localhost:%s/health' % os.environ['PORT'], context=ctx, timeout=3)\""]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -162,18 +198,21 @@ services:
       context: .
       dockerfile: workers/Dockerfile
     container_name: hospeda_worker_02
-    ports:
-      - "127.0.0.1:8002:8002"
+    entrypoint: ["/bin/sh", "/python-entrypoint.sh"]
     environment:
-      - GATEWAY_URL=http://api-gateway:8000
+      - GATEWAY_URL=https://api-gateway:8000
       - WORKER_ID=worker-02
       - PORT=8002
-      - SELF_URL=http://worker-02:8002
-      - PEER_WORKERS=http://worker-01:8001,http://worker-03:8003
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-lock:6379/0
-      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS:?defina no .env}@rabbitmq:5672/
+      - SELF_URL=https://worker-02:8002
+      - PEER_WORKERS=https://worker-01:8001,https://worker-03:8003
+      - REDIS_URL=rediss://:${REDIS_PASSWORD}@redis-lock:6379/0
+      - RABBITMQ_URL=amqps://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS:?defina no .env}@rabbitmq:5672/
       - SWEEP_INTERVAL_SECONDS=${SWEEP_INTERVAL_SECONDS:-120}
       - SERVICE_SECRET=${SERVICE_SECRET:?defina no .env}
+      - TLS_CA_FILE=/tls/ca.pem
+    volumes:
+      - ./deploy/tls/python-entrypoint.sh:/python-entrypoint.sh:ro
+      - ./deploy/tls/material/worker-02:/tls:ro
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -183,7 +222,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import os,urllib.request; urllib.request.urlopen('http://localhost:%s/health' % os.environ['PORT'], timeout=3)\""]
+      test: ["CMD-SHELL", "python -c \"import os,ssl,urllib.request; ctx=ssl.create_default_context(cafile='/tls/ca.pem'); urllib.request.urlopen('https://localhost:%s/health' % os.environ['PORT'], context=ctx, timeout=3)\""]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -196,18 +235,21 @@ services:
       context: .
       dockerfile: workers/Dockerfile
     container_name: hospeda_worker_03
-    ports:
-      - "127.0.0.1:8003:8003"
+    entrypoint: ["/bin/sh", "/python-entrypoint.sh"]
     environment:
-      - GATEWAY_URL=http://api-gateway:8000
+      - GATEWAY_URL=https://api-gateway:8000
       - WORKER_ID=worker-03
       - PORT=8003
-      - SELF_URL=http://worker-03:8003
-      - PEER_WORKERS=http://worker-01:8001,http://worker-02:8002
-      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-lock:6379/0
-      - RABBITMQ_URL=amqp://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS:?defina no .env}@rabbitmq:5672/
+      - SELF_URL=https://worker-03:8003
+      - PEER_WORKERS=https://worker-01:8001,https://worker-02:8002
+      - REDIS_URL=rediss://:${REDIS_PASSWORD}@redis-lock:6379/0
+      - RABBITMQ_URL=amqps://${RABBITMQ_USER:-hospeda}:${RABBITMQ_PASS:?defina no .env}@rabbitmq:5672/
       - SWEEP_INTERVAL_SECONDS=${SWEEP_INTERVAL_SECONDS:-120}
       - SERVICE_SECRET=${SERVICE_SECRET:?defina no .env}
+      - TLS_CA_FILE=/tls/ca.pem
+    volumes:
+      - ./deploy/tls/python-entrypoint.sh:/python-entrypoint.sh:ro
+      - ./deploy/tls/material/worker-03:/tls:ro
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -217,7 +259,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "python -c \"import os,urllib.request; urllib.request.urlopen('http://localhost:%s/health' % os.environ['PORT'], timeout=3)\""]
+      test: ["CMD-SHELL", "python -c \"import os,ssl,urllib.request; ctx=ssl.create_default_context(cafile='/tls/ca.pem'); urllib.request.urlopen('https://localhost:%s/health' % os.environ['PORT'], context=ctx, timeout=3)\""]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -233,7 +275,7 @@ services:
       - "443:443"
     volumes:
       - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./deploy/nginx/certs:/etc/nginx/certs:ro
+      - ./deploy/tls/material/edge:/etc/nginx/certs:ro
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -248,3 +290,4 @@ networks:
 volumes:
   postgres_data:
   postgres_replica_data:
+  rabbitmq_data:

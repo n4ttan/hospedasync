@@ -69,8 +69,14 @@ def test_login_ok(ctx):
     j = r.json()
     assert r.status_code == 200 and j["token_type"] == "bearer" and j["role"] == "analyst"
     assert j["expires_in"] == auth.JWT_TTL_MINUTES * 60
-    claims = jwt.decode(j["access_token"], auth.JWT_SECRET, algorithms=["HS256"])
-    assert {"sub", "role", "exp", "iat", "jti"} <= claims.keys()
+    claims = jwt.decode(
+        j["access_token"],
+        auth.JWT_SECRET,
+        algorithms=["HS256"],
+        issuer=auth.JWT_ISSUER,
+        audience=auth.JWT_AUDIENCE,
+    )
+    assert {"sub", "role", "iss", "aud", "exp", "iat", "jti"} <= claims.keys()
     assert ctx.get("/auth/me", headers=hdr(ctx)).json()["username"] == "ana"
 
 
@@ -87,9 +93,49 @@ def test_no_token_and_bad_token(ctx):
 
 def test_expired_token(ctx):
     now = int(time.time())
-    t = jwt.encode({"sub": "ana", "role": "analyst", "iat": now - 100, "exp": now - 10, "jti": "x"},
-                   auth.JWT_SECRET, algorithm="HS256")
+    t = jwt.encode(
+        {
+            "sub": "ana",
+            "role": "analyst",
+            "iss": auth.JWT_ISSUER,
+            "aud": auth.JWT_AUDIENCE,
+            "iat": now - 100,
+            "exp": now - 10,
+            "jti": "x",
+        },
+        auth.JWT_SECRET,
+        algorithm="HS256",
+    )
     assert ctx.get("/an", headers={"Authorization": f"Bearer {t}"}).status_code == 401
+
+
+def test_register_traveler_only_and_no_escalation(ctx):
+    # Mesmo enviando role="admin", o cadastro publico sempre cria traveler.
+    r = ctx.post("/auth/register", json={"username": "viajante1", "password": "senha-segura-123", "role": "admin"})
+    assert r.status_code == 201
+    j = r.json()
+    assert j["role"] == "traveler"
+    assert j["username"] == "viajante1"
+    tok = {"Authorization": f"Bearer {j['access_token']}"}
+    assert ctx.get("/auth/me", headers=tok).json()["role"] == "traveler"
+    assert ctx.get("/an", headers=tok).status_code == 403
+    assert ctx.get("/ad", headers=tok).status_code == 403
+    # Duplicado retorna 409; senha curta retorna 422
+    assert ctx.post("/auth/register", json={"username": "viajante1", "password": "senha-segura-123"}).status_code == 409
+    assert ctx.post("/auth/register", json={"username": "viajante2", "password": "curta"}).status_code == 422
+
+
+def test_validate_security_config(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "curto")
+    monkeypatch.setenv("SERVICE_SECRET", "segredo-valido-123456")
+    with pytest.raises(RuntimeError):
+        auth.validate_security_config()
+    monkeypatch.setenv("JWT_SECRET", "segredo-valido-123456")
+    monkeypatch.setenv("SERVICE_SECRET", "curto")
+    with pytest.raises(RuntimeError):
+        auth.validate_security_config()
+    monkeypatch.setenv("SERVICE_SECRET", "outro-segredo-valido-123")
+    auth.validate_security_config()
 
 
 def test_roles(ctx):

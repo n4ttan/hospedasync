@@ -13,6 +13,8 @@ broker reentrega a outro worker. Por isso a gravacao dos resultados e idempotent
 import asyncio
 import json
 import os
+import random
+import ssl
 from urllib.parse import urlsplit
 
 import aio_pika
@@ -35,16 +37,28 @@ def safe_url(url: str) -> str:
         return "<url invalida>"
 
 
+def ssl_context_for(url: str):
+    """Cria contexto TLS com verificacao estrita contra a CA quando a URL usa amqps://."""
+    if not url or not url.startswith("amqps://"):
+        return None
+    cafile = os.getenv("TLS_CA_FILE") or os.getenv("SSL_CERT_FILE")
+    ctx = ssl.create_default_context(cafile=cafile if cafile else None)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    return ctx
+
+
 async def connect(url: str = None, retries: int = 30, delay: float = 2.0):
     """Conexao robusta (reconecta sozinha). Tenta ate `retries` vezes na subida, pois o broker pode demorar."""
     url = url or RABBITMQ_URL
+    ssl_ctx = ssl_context_for(url)
     last = None
-    for _ in range(retries):
+    for attempt in range(retries):
         try:
-            return await aio_pika.connect_robust(url)
+            return await aio_pika.connect_robust(url, ssl_context=ssl_ctx)
         except Exception as exc:  # broker ainda subindo
             last = exc
-            await asyncio.sleep(delay)
+            wait = min(15.0, delay * (1.5 ** min(attempt, 5)))
+            await asyncio.sleep(max(0.2, wait * random.uniform(0.8, 1.2)))
     raise ConnectionError(f"RabbitMQ indisponivel em {safe_url(url)}: {type(last).__name__}")
 
 

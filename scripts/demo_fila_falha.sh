@@ -2,7 +2,7 @@
 # Demonstracao: varredura via RabbitMQ sobrevive a queda do lider e de outro worker (reentrega da fila).
 # Uso: bash scripts/demo_fila_falha.sh   (cluster ja no ar: docker compose up --build -d)
 set -u
-GW=${GATEWAY_URL:-http://localhost:8000}
+GW=${GATEWAY_URL:-https://localhost}
 source "$(dirname "$0")/_auth.sh"
 lider() { curl -s "$GW/coordination/status" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("lider=%s consenso=%s visoes=%s" % (d["leader_id"], d["consensus"], d["worker_views"]))'; }
 
