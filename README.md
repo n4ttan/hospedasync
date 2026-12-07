@@ -61,14 +61,14 @@ Requisitos: Docker com o plugin Compose, `openssl`, `curl` e `python3`.
 
 ```bash
 bash scripts/gen_env.sh              # cria .env com segredos aleatórios (não sobrescreve)
-bash scripts/gen_selfsigned_cert.sh  # certificado autoassinado em deploy/nginx/certs/
+bash scripts/gen_tls.sh              # CA local + certificados de cada serviço em deploy/tls/material/ (fora do git)
 docker compose up --build -d
 docker compose ps                    # aguarde todos "healthy" (cerca de 30 s)
 ```
 
 Acesso:
 
-* **https://localhost** (porta 443): painel e API pelo Nginx. O navegador avisa sobre o certificado autoassinado; aceite o aviso. `http://localhost` redireciona para HTTPS.
+* **https://localhost** (porta 443): painel e API pelo Nginx. O certificado é assinado pela CA local do projeto: importe `deploy/tls/material/ca.pem` no navegador (guia em `docs/seguranca/tls-ca-local.md`) ou aceite o aviso; `curl --cacert deploy/tls/material/ca.pem` valida sem `-k`. `http://localhost` redireciona para HTTPS.
 * **http://localhost:8000**: gateway direto, publicado **somente em loopback** (`127.0.0.1`), para scripts e diagnóstico. Os workers (8001 a 8003), Postgres (5432, 5433), Redis (6379) e RabbitMQ (5672, 15672) também só escutam em `127.0.0.1`.
 * **Login:** usuário e senha do `.env` (`ADMIN_USER`, padrão `admin`, e `ADMIN_PASSWORD`). Para ver a senha: `grep ADMIN_ .env`.
 
@@ -170,7 +170,7 @@ Outros utilitários: `scripts/gen_env.sh`, `scripts/gen_selfsigned_cert.sh [IP] 
 
 Resumo; o detalhe (origem, destino, protocolo, formato, autenticação) está em `docs/relatorio/arquitetura.md`.
 
-* Cliente para Nginx: HTTPS. Nginx para gateway: HTTP.
+* Cliente para Nginx: HTTPS. Nginx para gateway, gateway para workers, RabbitMQ (`amqps://`), Redis (`rediss://`) e PostgreSQL com replicação (`sslmode=verify-full`): TLS verificado pela CA do projeto.
 * Gateway para worker: REST (`POST /scrape`, `httpx`, timeout de 15 s) com o cabeçalho `X-Lamport`.
 * Worker para gateway: heartbeat a cada 5 s em `POST /registry/register`, assinado com HMAC. O worker some do registry após 15 s sem heartbeat.
 * Worker para worker: `POST /election`, `POST /coordinator`, `GET /health`.
@@ -201,15 +201,15 @@ O dispatch tenta até `MAX_DISPATCH_ATTEMPTS` (3) workers; cada worker tem um ci
 
 ## Segurança
 
-* **Cifra em trânsito:** TLS 1.2/1.3 no Nginx, redirecionamento de 80 para 443, HSTS, CSP e demais cabeçalhos (`deploy/nginx/nginx.conf`). O tráfego interno entre contêineres não é cifrado.
+* **Cifra em trânsito:** TLS 1.2/1.3 no Nginx, redirecionamento de 80 para 443, HSTS, CSP e demais cabeçalhos (`deploy/nginx/nginx.conf`). Os enlaces internos (Nginx→gateway, gateway↔workers, RabbitMQ, Redis, PostgreSQL e replicação) também usam TLS verificado pela CA do projeto (`scripts/gen_tls.sh`, `docs/seguranca/tls-ca-local.md`).
 * **Autenticação de usuários:** login em `POST /auth/login`; senha guardada com Argon2; JWT HS256 de 30 min (`JWT_TTL_MINUTES`); no máximo 5 falhas por minuto por IP e usuário, e 5 requisições por minuto no login no Nginx.
-* **Autorização:** papéis `analyst` e `admin` por rota; o papel é lido do banco a cada requisição (`api-gateway/auth.py:119-145`).
+* **Autorização:** papéis `traveler`, `analyst` e `admin` por rota (o cadastro público `POST /auth/register` sempre cria `traveler`, mesmo se o corpo pedir `admin`); JWT com `iss` e `aud` validados; o papel é lido do banco a cada requisição (`api-gateway/auth.py:119-145`).
 * **Autenticação entre nós:** o registro de worker e a consulta do catálogo pelo agendador (`GET /internal/hotels`) exigem assinatura HMAC-SHA256 de identidade, recurso e horário, com janela de 60 s (`shared/servicetoken.py`).
 * **Segredos:** gerados por `scripts/gen_env.sh`, ficam no `.env` (fora do git). Redis, RabbitMQ e Postgres exigem senha.
 * **Exposição de rede:** apenas as portas 80 e 443 são públicas.
-* **Limites conhecidos:** as rotas `/scrape`, `/election` e `/coordinator` dos workers não têm autenticação; não há TLS interno; o segredo do JWT é único e não há revogação de token individual. Detalhe em `docs/seguranca/matriz-autorizacao.md`.
+* **Limites conhecidos:** as rotas `/scrape`, `/election` e `/coordinator` dos workers não têm autenticação; o TLS interno verifica o servidor, mas não há mTLS (cliente sem certificado); o segredo do JWT é único e não há revogação de token individual. Detalhe em `docs/seguranca/matriz-autorizacao.md`.
 
-Certificado válido (Let's Encrypt) para a AWS: `docs/seguranca/tls-letsencrypt.md`.
+Na AWS, `EDGE_IP=… WA_IP=… WB_IP=… bash scripts/gen_tls.sh <IP_PUBLICO>` emite os certificados (o IP público muda se as EC2 forem paradas). Certificado público (Let's Encrypt): `docs/seguranca/tls-letsencrypt.md`.
 
 ---
 
@@ -296,6 +296,6 @@ Com o sistema no ar, aguarde cerca de 10 s para a primeira eleição. O script `
 
 ## Implantação em nuvem (AWS)
 
-Estado real: o repositório contém apenas o ambiente Docker Compose; não há templates de infraestrutura (Terraform ou CloudFormation). Uma versão inicial do projeto (gateway e um worker) foi publicada em uma EC2 t3.micro em sa-east-1. **A versão atual, com três workers, filas, réplica e Nginx, ainda não foi implantada na AWS em múltiplas instâncias.**
+Estado real: implantada e verificada em 3 EC2 t3.small em us-east-1 (edge: Nginx, gateway, RabbitMQ e Redis; workers-a: Postgres primário e worker-01/02; workers-b: réplica e worker-03), com TLS interno pela CA do projeto. Passo a passo, Security Groups (22 só do IP do operador; 80/443 públicos; portas internas só entre os SGs) e verificação em `deploy/aws/README.md`. Os 6 experimentos de caos passaram na AWS em 06/12/2026 (`docs/relatorio/evidencias/chaos_aws_2026-12-06.md`; `scripts/aws_chaos.sh`).
 
-Plano para a implantação: instância EC2 com Docker e Compose; Security Group liberando 80 e 443 de qualquer origem e 22 apenas do IP do administrador; nenhuma outra porta aberta (os serviços internos já escutam só em loopback); certificado conforme `docs/seguranca/tls-letsencrypt.md`. Para distribuir os workers em instâncias distintas, o Bully aceita `PEER_WORKERS` no formato `id=url` com IPs (`workers/election.py:36-41`), o que ainda precisa ser exercitado.
+As EC2 ficam desligadas fora de ensaio (`deploy/aws/stop-all.sh`, `start-all.sh`). Sem Elastic IP, o IP público muda ao religar: regenere os certificados com `scripts/gen_tls.sh` e reenvie ao edge. Não há Terraform nem CloudFormation; o provisionamento é `deploy/aws/provision.sh`.

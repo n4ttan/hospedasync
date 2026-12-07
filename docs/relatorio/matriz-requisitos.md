@@ -78,7 +78,7 @@ Convenção dos comandos: `GW=http://localhost:8000`; os `curl` autenticados usa
 
 | Requisito | Como foi atendido | Código | Como comprovar | Status |
 |---|---|---|---|---|
-| Criptografia em trânsito | TLS 1.2/1.3 no Nginx com redirecionamento 80 para 443, HSTS e cabeçalhos de segurança; certificado autoassinado por `scripts/gen_selfsigned_cert.sh` (Let's Encrypt documentado em `docs/seguranca/tls-letsencrypt.md`) | `deploy/nginx/nginx.conf:25`, `:35`, `:42-46`, `docker-compose.yml:228-243` | `curl -sk -I https://localhost/health`; `curl -sI http://localhost/health` retorna 301 | Atendido na borda. Tráfego interno (gateway, workers, Redis, RabbitMQ, Postgres) segue em claro na rede Docker |
+| Criptografia em trânsito | TLS 1.2/1.3 no Nginx com redirecionamento 80 para 443, HSTS e cabeçalhos de segurança; certificado assinado pela CA local do projeto (`scripts/gen_tls.sh`, `docs/seguranca/tls-ca-local.md`); (Let's Encrypt documentado em `docs/seguranca/tls-letsencrypt.md`) | `deploy/nginx/nginx.conf:25`, `:35`, `:42-46`, `docker-compose.yml:228-243` | `curl -sk -I https://localhost/health`; `curl -sI http://localhost/health` retorna 301 | Atendido na borda. Tráfego interno (gateway, workers, RabbitMQ `amqps`, Redis `rediss`, Postgres `verify-full`, replicação) também em TLS verificado pela CA do projeto; sem mTLS |
 | Criptografia em repouso/segredos | Senhas de usuários com Argon2; segredos em `.env` gerado por `scripts/gen_env.sh`, fora do git; Redis com senha | `api-gateway/auth.py:35`, `:64-65`, `scripts/gen_env.sh`, `docker-compose.yml:59` | `git check-ignore .env`; `git ls-files .env` vazio | Atendido. Sem criptografia de disco do banco |
 | Autenticação | Login com JWT HS256 (30 min, `jti`), limite de 5 falhas por minuto por IP e usuário, Nginx com 5 req/min no login | `api-gateway/auth.py:24-27`, `:75-79`, `:91-99`, `:183-194`, `deploy/nginx/nginx.conf:15` | `curl -sk -X POST https://localhost/auth/login ...`; `pytest tests/test_auth.py` | Atendido. Sem revogação de token individual |
 | Autorização | Papéis `analyst` e `admin` aplicados por `require_role`; papel lido do banco a cada requisição. Matriz em `docs/seguranca/matriz-autorizacao.md` | `api-gateway/auth.py:119-145`, `api-gateway/main.py:36-37`, `:39-40` | Chamar `/locks` com usuário `analyst` retorna 403; `pytest tests/test_gateway_authz.py` | Atendido |
@@ -121,7 +121,7 @@ Convenção dos comandos: `GW=http://localhost:8000`; os `curl` autenticados usa
 3. Redis e RabbitMQ em instância única.
 4. PostgreSQL sem failover automático.
 5. Bully sem quórum; a eleição não influencia o roteamento do dispatch.
-6. O HMAC cobre toda chamada interna (registro, `/internal/hotels`, `/scrape`, eleição), mas o MAC não inclui o corpo e o tráfego interno é HTTP sem TLS.
+6. O HMAC cobre toda chamada interna (registro, `/internal/hotels`, `/scrape`, eleição), mas o MAC não inclui o corpo e o TLS interno só verifica o servidor (sem mTLS).
 7. Gateway em instância única; registry em memória.
 8. Relógio físico sem sincronização própria; Lamport não detecta concorrência.
 9. gRPC não implementado (REST atende o requisito).
