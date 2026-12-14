@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HospedaSync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* =====================================================
+   TEMA — paleta do painel do HospedaSync (GitHub dark)
+   Para trocar o visual inteiro, mude só estas variáveis.
+   ===================================================== */
+:root{
+  --stage-bg:#010409; --slide-bg:#0d1117;
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --line:#30363d;
+  --text:#e6edf3; --mute:#8b949e;
+  --blue:#58a6ff; --blue-d:#1f6feb; --green:#3fb950; --red:#f85149; --amber:#d29922;
+  --font-display:'Bricolage Grotesque',sans-serif;
+  --font-body:'Instrument Sans',sans-serif;
+  --font-mono:'IBM Plex Mono',monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* === FIXED 16:9 STAGE (viewport-base.css da skill) === */
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+/* =====================================================
+   ATMOSFERA DO SLIDE: brilho azul no canto, verde embaixo, grade sutil
+   ===================================================== */
+.slide{
+  font-family:var(--font-body); color:var(--text);
+  background:
+    radial-gradient(1100px 650px at 92% -8%, rgba(31,111,235,.24), transparent 62%),
+    radial-gradient(900px 600px at -6% 112%, rgba(63,185,80,.10), transparent 60%),
+    linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px) 0 0/120px 120px,
+    linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px) 0 0/120px 120px,
+    var(--bg);
+}
+
+/* =====================================================
+   ANIMAÇÃO: entrada escalonada (classe .visible vem do JS)
+   ===================================================== */
+.reveal{opacity:0;transform:translateY(26px);
+  transition:opacity .7s var(--ease), transform .7s var(--ease); transition-delay:var(--d,0s)}
+.slide.visible .reveal{opacity:1;transform:none}
+@media print{.reveal{opacity:1!important;transform:none!important}}
+
+/* =====================================================
+   CHROME: quem fala, marca, página (fora do conteúdo)
+   ===================================================== */
+.chrome{position:absolute;left:120px;right:120px;top:54px;display:flex;justify-content:space-between;align-items:center}
+.who{display:inline-flex;align-items:center;gap:14px;font:600 26px/1 var(--font-mono);letter-spacing:.14em;
+  padding:12px 22px;border:1.5px solid currentColor;border-radius:999px}
+.who i{width:12px;height:12px;border-radius:50%;background:currentColor;box-shadow:0 0 14px currentColor}
+.who.rafael{color:var(--blue)} .who.nattan{color:var(--green)} .who.felipe{color:var(--amber)}
+.brand{font:500 26px/1 var(--font-mono);color:var(--mute);letter-spacing:.08em}
+.pg{position:absolute;right:120px;bottom:44px;font:500 24px/1 var(--font-mono);color:var(--mute)}
+.body{position:absolute;left:120px;right:120px;top:170px;bottom:110px;display:flex;flex-direction:column}
+.body>.grid2,.body>.grid3,.body>.name-row{flex:1 1 auto;max-height:560px;grid-auto-rows:1fr}
+
+/* =====================================================
+   TIPOGRAFIA
+   ===================================================== */
+h1,h2,h3{font-family:var(--font-display);letter-spacing:-.025em}
+h2{font-size:78px;line-height:1.04;font-weight:800;margin-bottom:44px;max-width:1560px}
+h2 em,h1 em{font-style:normal;color:var(--blue)}
+.lead{font-size:40px;line-height:1.35;color:#c9d1d9;max-width:1400px}
+.mono{font-family:var(--font-mono)}
+.kicker{font:500 28px/1 var(--font-mono);letter-spacing:.2em;color:var(--mute);text-transform:uppercase}
+.mute{color:var(--mute)}
+
+/* =====================================================
+   COMPONENTES: cards, chips, estatísticas
+   ===================================================== */
+.card{display:flex;flex-direction:column;justify-content:center;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1.5px solid var(--line);border-radius:24px;padding:40px 44px}
+.card h3{font-size:52px;font-weight:700;margin-bottom:16px}
+.card p{font-size:36px;line-height:1.36;color:#c9d1d9}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+code,.tok{font-family:var(--font-mono);font-weight:500;color:var(--blue);background:rgba(88,166,255,.10);
+  padding:2px 12px;border-radius:10px;font-size:.88em;white-space:nowrap}
+.tok.g{color:var(--green);background:rgba(63,185,80,.12)}
+.tok.a{color:var(--amber);background:rgba(210,153,34,.14)}
+.tok.r{color:var(--red);background:rgba(248,81,73,.13)}
+.stat .n{font:800 150px/1 var(--font-display);letter-spacing:-.04em}
+.stat .l{font-size:32px;color:#c9d1d9;margin-top:10px;line-height:1.3}
+.c-blue{color:var(--blue)} .c-green{color:var(--green)} .c-red{color:var(--red)} .c-amber{color:var(--amber)}
+.foot{position:absolute;left:0;right:0;bottom:0;font-size:28px;color:var(--mute)}
+
+/* ---------- TÍTULO ---------- */
+.title-slide .body{top:0;bottom:0;display:flex;flex-direction:column;justify-content:center}
+.title-slide h1{font-size:196px;line-height:.92;font-weight:800;margin:26px 0 38px}
+.title-slide .tag{font-size:60px;line-height:1.15;font-weight:500;max-width:1100px;color:#c9d1d9;font-family:var(--font-display);letter-spacing:-.02em}
+.people{display:flex;gap:28px;margin-top:64px}
+.people .who{font-size:28px;padding:14px 26px}
+.hero-nodes{position:absolute;right:70px;top:230px;width:570px;height:625px}
+
+/* ---------- DIVISOR DE SEÇÃO ---------- */
+.divider .body{top:0;bottom:0;display:flex;flex-direction:column;justify-content:center}
+.divider .num{font:800 520px/.8 var(--font-display);position:absolute;right:90px;bottom:90px;opacity:.12;letter-spacing:-.05em}
+.divider h2{font-size:150px;margin-bottom:28px}
+.divider .lead{font-size:48px}
+
+/* ---------- NOMES ---------- */
+.name-row{display:grid;grid-template-columns:repeat(2,1fr);gap:28px}
+.name{display:flex;flex-direction:column;justify-content:center;background:var(--panel);border:1.5px solid var(--line);border-radius:20px;padding:30px 36px}
+.name .k{font:600 42px/1.2 var(--font-mono);color:var(--blue);margin-bottom:12px;word-break:break-all}
+.name .v{font-size:34px;color:#c9d1d9;line-height:1.3}
+
+/* ---------- FLUXO (registry) ---------- */
+.flow{display:flex;align-items:center;gap:0;margin:8px 0 48px}
+.fnode{flex:0 0 360px;background:var(--panel);border:1.5px solid var(--line);border-radius:24px;padding:36px 40px;text-align:center}
+.fnode b{display:block;font:700 46px/1.1 var(--font-display);margin-bottom:10px}
+.fnode span{font-size:30px;color:var(--mute)}
+.farrow{flex:1;text-align:center;color:var(--blue);font:500 28px/1.3 var(--font-mono);position:relative;padding:0 14px}
+.farrow::after{content:"";display:block;height:3px;background:var(--blue);margin-top:14px;position:relative;opacity:.8}
+.farrow.red{color:var(--red)} .farrow.red::after{background:var(--red)}
+
+/* ---------- NÓS DA ELEIÇÃO ---------- */
+.rowlab{font:500 26px/1 var(--font-mono);color:var(--mute);letter-spacing:.14em;margin-bottom:18px}
+.nodes{display:flex;gap:34px;margin-bottom:44px}
+.node{width:240px;height:200px;border-radius:24px;border:2.5px solid var(--line);background:var(--panel);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;position:relative}
+.node b{font:600 34px/1 var(--font-mono)}
+.node span{font-size:26px;color:var(--mute)}
+.node.leader{border-color:var(--green);box-shadow:0 0 40px rgba(63,185,80,.30)}
+.node.leader span{color:var(--green)}
+.node.dead{border-color:var(--red);border-style:dashed;opacity:.65}
+.node.dead span{color:var(--red)}
+.lamport{font:600 44px/1.25 var(--font-mono);color:var(--blue);background:rgba(88,166,255,.08);
+  border:1.5px solid rgba(88,166,255,.35);border-radius:20px;padding:28px 32px;margin:12px 0 24px}
+
+/* ---------- LOCK ---------- */
+.lockrow{display:flex;align-items:center;gap:0;margin:6px 0 40px}
+.req{flex:0 0 300px;background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:22px 28px;font:500 30px/1.25 var(--font-mono)}
+.lockbox{flex:0 0 420px;text-align:center;background:rgba(210,153,34,.10);border:2px solid var(--amber);border-radius:24px;padding:34px 20px;margin:0 40px}
+.lockbox b{display:block;font:700 46px/1.1 var(--font-display);color:var(--amber)}
+.lockbox span{font-size:28px;color:#c9d1d9}
+.res{flex:none;width:380px;border-radius:18px;padding:22px 28px;font:600 34px/1.3 var(--font-mono)}
+.res.ok{background:rgba(63,185,80,.12);border:1.5px solid var(--green);color:var(--green)}
+.res.no{background:rgba(248,81,73,.12);border:1.5px solid var(--red);color:var(--red)}
+
+/* ---------- TABELA DE CAOS ---------- */
+.chaos{width:100%;border-collapse:collapse;font-size:35px}
+.chaos td{padding:17px 18px;border-bottom:1.5px solid var(--line)}
+.chaos td:first-child{font:500 28px/1 var(--font-mono);color:var(--mute);width:60px}
+.chaos td.t{text-align:right;font-family:var(--font-mono);color:var(--mute);width:380px;white-space:nowrap}
+.chaos .pass{white-space:nowrap;font:600 26px/1 var(--font-mono);color:var(--green);background:rgba(63,185,80,.13);padding:6px 14px;border-radius:999px}
+.bigscore{font:800 330px/.85 var(--font-display);color:var(--green);letter-spacing:-.05em}
+
+/* ---------- AWS ---------- */
+.ec2{background:var(--panel);border:1.5px solid var(--line);border-top:5px solid var(--blue);border-radius:22px;padding:34px 36px}
+.ec2 h3{font:600 40px/1 var(--font-mono);margin-bottom:6px;color:var(--text)}
+.ec2 .role{font-size:32px;color:var(--mute);margin-bottom:24px}
+.ec2 ul{list-style:none}
+.ec2 li{font:500 34px/1 var(--font-mono);padding:11px 0;color:#c9d1d9}
+.ec2 li::before{content:"▪ ";color:var(--green)}
+.chips{display:flex;gap:18px;flex-wrap:wrap;margin-top:36px}
+.chip{font:500 28px/1 var(--font-mono);border:1.5px solid var(--line);border-radius:999px;padding:14px 26px;color:#c9d1d9;background:var(--panel)}
+
+/* ---------- CONSISTÊNCIA (barras) ---------- */
+.bars{display:flex;gap:70px;align-items:flex-end;height:430px;padding:0 20px;border-bottom:2px solid var(--line)}
+.bar{width:230px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.bar .v{font:800 88px/1 var(--font-display);margin-bottom:14px}
+.bar .col{width:100%;border-radius:16px 16px 0 0;transform-origin:bottom;transform:scaleY(0);transition:transform 1.1s var(--ease) .5s}
+.slide.visible .bar .col{transform:scaleY(1)}
+.barlabels{display:flex;gap:70px;padding:16px 20px}
+.barlabels div{width:230px;text-align:center;font-size:28px;color:#c9d1d9;line-height:1.25}
+
+/* ---------- LIMITES ---------- */
+.limit{display:flex;gap:22px;align-items:center;background:var(--panel);border:1.5px solid var(--line);border-radius:20px;padding:30px 34px}
+.limit::before{content:"!";flex:0 0 52px;height:52px;border-radius:50%;background:rgba(210,153,34,.16);color:var(--amber);
+  font:700 32px/52px var(--font-mono);text-align:center;margin-top:2px}
+.limit b{display:block;font:700 42px/1.15 var(--font-display);margin-bottom:6px}
+.limit span{font-size:32px;color:var(--mute);line-height:1.3}
+
+/* ---------- DEMO ---------- */
+.step{display:flex;gap:26px;align-items:center;background:var(--panel);border:1.5px solid var(--line);border-radius:22px;padding:30px 34px}
+.step .n{flex:0 0 66px;height:66px;border-radius:50%;font:700 36px/66px var(--font-mono);text-align:center;border:2px solid currentColor}
+.step b{display:block;font:700 46px/1.15 var(--font-display);margin-bottom:6px}
+.step span{font-size:32px;color:var(--mute);line-height:1.3}
+
+/* ---------- FECHAMENTO ---------- */
+.close-words{font:800 112px/1.08 var(--font-display);letter-spacing:-.03em}
+.close-words div:nth-child(1){color:var(--blue)} .close-words div:nth-child(2){color:var(--red)} .close-words div:nth-child(3){color:var(--green)}
+
+/* =====================================================
+   CONTROLES (fora do palco): barra de progresso e edição
+   ===================================================== */
+.progress{position:fixed;left:0;bottom:0;height:4px;background:var(--blue);width:0;transition:width .4s var(--ease);z-index:1001}
+.edit-hint{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:1002;display:none;gap:12px;align-items:center;
+  background:#161b22;color:#e6edf3;border:1px solid #58a6ff;border-radius:999px;padding:8px 18px;font:500 14px var(--font-mono)}
+.edit-hint button{font:600 14px var(--font-mono);background:#1f6feb;color:#fff;border:0;border-radius:999px;padding:6px 14px;cursor:pointer}
+body.editing .edit-hint{display:flex}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ============ 01 · TÍTULO ============ -->
+<section class="slide title-slide active">
+  <div class="body">
+    <div class="kicker reveal">Sistemas Distribuídos · 2026</div>
+    <h1 class="reveal" style="--d:.1s">Hospeda<em>Sync</em></h1>
+    <p class="tag reveal" style="--d:.2s">Preço de hotel ao vivo, em um sistema que não cai.</p>
+    <div class="people reveal" style="--d:.35s">
+      <span class="who rafael"><i></i>RAFAEL</span>
+      <span class="who nattan"><i></i>NATTAN</span>
+      <span class="who felipe"><i></i>FELIPE</span>
+    </div>
+  </div>
+  <!-- três workers, o líder em verde -->
+  <svg class="hero-nodes reveal" style="--d:.4s" viewBox="0 0 620 680" fill="none">
+    <g stroke="#30363d" stroke-width="3"><line x1="310" y1="140" x2="130" y2="480"/><line x1="310" y1="140" x2="490" y2="480"/><line x1="130" y1="480" x2="490" y2="480"/></g>
+    <circle cx="310" cy="140" r="98" fill="#161b22" stroke="#3fb950" stroke-width="4"/>
+    <circle cx="310" cy="140" r="120" stroke="#3fb950" stroke-width="2" opacity=".45"/>
+    <text x="310" y="132" text-anchor="middle" fill="#e6edf3" font-family="IBM Plex Mono" font-weight="600" font-size="27">worker-03</text>
+    <text x="310" y="170" text-anchor="middle" fill="#3fb950" font-family="IBM Plex Mono" font-size="26">★ líder</text>
+    <circle cx="130" cy="480" r="98" fill="#161b22" stroke="#58a6ff" stroke-width="3"/>
+    <text x="130" y="488" text-anchor="middle" fill="#e6edf3" font-family="IBM Plex Mono" font-weight="600" font-size="27">worker-01</text>
+    <circle cx="490" cy="480" r="98" fill="#161b22" stroke="#58a6ff" stroke-width="3"/>
+    <text x="490" y="488" text-anchor="middle" fill="#e6edf3" font-family="IBM Plex Mono" font-weight="600" font-size="27">worker-02</text>
+  </svg>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 03 · ARQUITETURA ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who rafael"><i></i>RAFAEL</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal" style="margin-bottom:24px">Nove contêineres, <em>um fluxo</em></h2>
+    <svg class="reveal" style="--d:.15s" width="1680" height="610" viewBox="0 0 1680 610" fill="none" font-family="IBM Plex Mono">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#58a6ff"/></marker></defs>
+      <!-- ligações -->
+      <g stroke="#58a6ff" stroke-width="3" opacity=".8" marker-end="url(#ar)">
+        <line x1="200" y1="300" x2="268" y2="300"/><line x1="490" y1="300" x2="558" y2="300"/>
+        <path d="M830 300 H890 V55 H946" fill="none"/><path d="M890 205 H946" fill="none"/><path d="M890 300 V385 H946" fill="none"/>
+        <path d="M1220 55 H1285 V50 H1346" fill="none"/><path d="M1285 50 V180 H1346" fill="none"/><path d="M1285 180 V310 H1346" fill="none"/>
+        <line x1="1085" y1="440" x2="1085" y2="488"/><line x1="1515" y1="360" x2="1515" y2="448"/>
+      </g>
+      <!-- caixas -->
+      <g stroke="#30363d" stroke-width="2" fill="#161b22">
+        <rect x="0" y="250" width="200" height="100" rx="18"/><rect x="270" y="250" width="220" height="100" rx="18"/>
+        <rect x="560" y="215" width="270" height="170" rx="18" stroke="#58a6ff" stroke-width="3"/>
+        <rect x="950" y="0" width="270" height="110" rx="18"/><rect x="950" y="150" width="270" height="110" rx="18"/>
+        <rect x="950" y="330" width="270" height="110" rx="18"/><rect x="950" y="490" width="270" height="110" rx="18"/>
+        <rect x="1350" y="0" width="330" height="100" rx="18"/><rect x="1350" y="130" width="330" height="100" rx="18"/>
+        <rect x="1350" y="260" width="330" height="100" rx="18" stroke="#3fb950" stroke-width="3"/>
+        <rect x="1350" y="450" width="330" height="110" rx="18" stroke="#d29922" stroke-dasharray="10 8"/>
+      </g>
+      <g fill="#e6edf3" font-size="30" font-weight="600" text-anchor="middle">
+        <text x="100" y="312">Painel</text><text x="380" y="312">Nginx</text>
+        <text x="695" y="288">API Gateway</text>
+        <text x="1085" y="63">RabbitMQ</text><text x="1085" y="213">Redis</text>
+        <text x="1085" y="378">Postgres</text><text x="1085" y="538">Postgres</text>
+        <text x="1515" y="58">worker-01</text><text x="1515" y="188">worker-02</text><text x="1515" y="308">worker-03</text>
+        <text x="1515" y="512">Xotelo</text>
+      </g>
+      <g fill="#8b949e" font-size="25" text-anchor="middle">
+        <text x="380" y="342">TLS · 443</text><text x="695" y="330">JWT · locks</text><text x="695" y="364">registry</text>
+        <text x="1085" y="95">fila de jobs</text><text x="1085" y="245">lock por hotel</text>
+        <text x="1085" y="420">primário</text><text x="1085" y="580">réplica</text>
+        <text x="1515" y="342" fill="#3fb950">★ líder</text><text x="1515" y="544">preço real</text>
+      </g>
+      <text x="1108" y="472" fill="#8b949e" font-size="24">WAL</text>
+      <text x="1535" y="412" fill="#8b949e" font-size="24">HTTP</text>
+    </svg>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 04 · DIVISOR RAFAEL ============ -->
+<section class="slide divider">
+  <div class="body">
+    <span class="who rafael reveal" style="align-self:flex-start;margin-bottom:40px"><i></i>RAFAEL</span>
+    <h2 class="reveal" style="--d:.1s">Nomeação e <em>descoberta</em></h2>
+    <p class="lead reveal" style="--d:.2s">Como cada peça se chama, e como as peças se encontram.</p>
+  </div>
+  <div class="num c-blue">1</div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 05 · ESQUEMA DE NOMES ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who rafael"><i></i>RAFAEL</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">Todo nome diz <em>o que a coisa é</em></h2>
+    <div class="name-row">
+      <div class="name reveal" style="--d:.10s"><div class="k">worker-03</div><div class="v">Um nó. O número também é o ID da eleição</div></div>
+      <div class="name reveal" style="--d:.16s"><div class="k">job-a1b2c3d4</div><div class="v">Uma cotação. É a chave primária no banco</div></div>
+      <div class="name reveal" style="--d:.22s"><div class="k">sweep-e5f6a7b8</div><div class="v">Uma varredura, com vários jobs dentro</div></div>
+      <div class="name reveal" style="--d:.28s"><div class="k">lock:hospedasync:g303506-d…</div><div class="v">A trava de um hotel no Redis</div></div>
+      <div class="name reveal" style="--d:.34s"><div class="k">g303506-d…</div><div class="v">O <code>hotel_key</code>: identificador do hotel no TripAdvisor</div></div>
+      <div class="name reveal" style="--d:.40s"><div class="k">hospeda.scrape.jobs</div><div class="v">Filas e exchanges do RabbitMQ, sempre com o prefixo <code>hospeda.</code></div></div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 06 · POR QUE ASSIM ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who rafael"><i></i>RAFAEL</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">Três escolhas, <em>três motivos</em></h2>
+    <div class="grid3">
+      <div class="card reveal" style="--d:.12s"><h3 class="c-blue">ID no hostname</h3><p>O <code>worker-03</code> já nasce sendo o ID 3 da eleição. Ninguém precisa distribuir IDs.</p></div>
+      <div class="card reveal" style="--d:.22s"><h3 class="c-green">Trava por hotel_key</h3><p>Dois nomes diferentes do mesmo hotel caem na mesma trava. Não dá para driblar.</p></div>
+      <div class="card reveal" style="--d:.32s"><h3 class="c-amber">Prefixo em tudo</h3><p><code>hospeda.</code> e <code>lock:hospedasync:</code> evitam colisão com outras chaves e filas.</p></div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 07 · DESCOBERTA DE SERVIÇOS ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who rafael"><i></i>RAFAEL</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">Como as peças <em>se encontram</em></h2>
+    <div class="flow reveal" style="--d:.12s">
+      <div class="fnode"><b>Worker</b><span>sobe e se anuncia</span></div>
+      <div class="farrow">heartbeat assinado<br>a cada 5 s</div>
+      <div class="fnode" style="border-color:var(--blue)"><b>Registry</b><span>no gateway</span></div>
+      <div class="farrow red">15 s sem sinal<br>nó sai da lista</div>
+      <div class="fnode" style="flex-basis:290px"><b>Lista viva</b><span>só quem responde</span></div>
+    </div>
+    <div class="grid2">
+      <div class="card reveal" style="--d:.25s"><h3 class="c-blue">Assinado</h3><p>O heartbeat leva HMAC. Um nó falso não consegue se registrar.</p></div>
+      <div class="card reveal" style="--d:.35s"><h3 class="c-amber">Limite honesto</h3><p>O registry fica em memória. Se o gateway reinicia, a lista zera até os heartbeats voltarem.</p></div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 08 · DIVISOR NATTAN ============ -->
+<section class="slide divider">
+  <div class="body">
+    <span class="who nattan reveal" style="align-self:flex-start;margin-bottom:40px"><i></i>NATTAN</span>
+    <h2 class="reveal" style="--d:.1s">Coletar, coordenar, <em style="color:var(--green)">sobreviver</em></h2>
+    <p class="lead reveal" style="--d:.2s">Como o trabalho se divide, quem manda, o que acontece quando algo cai.</p>
+  </div>
+  <div class="num c-green">2</div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 09 · DOIS CAMINHOS ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who nattan"><i></i>NATTAN</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">Dois caminhos <em>de coleta</em></h2>
+    <div class="grid2">
+      <div class="card reveal" style="--d:.12s;border-top:5px solid var(--blue)">
+        <div class="kicker c-blue" style="margin-bottom:18px">Síncrono · REST</div>
+        <h3>Pergunta e resposta</h3>
+        <p style="margin-bottom:18px"><code>POST /jobs/dispatch</code></p>
+        <p>O gateway trava o hotel, escolhe um worker e tenta até 3 se falhar. Responde na mesma chamada.</p>
+      </div>
+      <div class="card reveal" style="--d:.24s;border-top:5px solid var(--green)">
+        <div class="kicker c-green" style="margin-bottom:18px">Assíncrono · fila</div>
+        <h3>Varredura em paralelo</h3>
+        <p style="margin-bottom:18px"><code>POST /sweeps</code></p>
+        <p>Um job por hotel e data na fila. Os 3 workers consomem juntos e o gateway grava sem duplicar.</p>
+      </div>
+    </div>
+    <p class="foot reveal" style="--d:.4s">Fonte de preço fora do ar? O gateway devolve a última cotação, marcada <code class="tok a">DEGRADED</code>.</p>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 10 · BULLY + LAMPORT ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who nattan"><i></i>NATTAN</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">Quem manda? <em style="color:var(--green)">O maior ID vivo</em></h2>
+    <div style="display:grid;grid-template-columns:900px 1fr;gap:70px">
+      <div>
+        <div class="rowlab reveal" style="--d:.1s">NORMAL</div>
+        <div class="nodes reveal" style="--d:.15s">
+          <div class="node"><b>worker-01</b><span>seguidor</span></div>
+          <div class="node"><b>worker-02</b><span>seguidor</span></div>
+          <div class="node leader"><b>worker-03</b><span>★ líder</span></div>
+        </div>
+        <div class="rowlab reveal" style="--d:.25s">LÍDER CAI</div>
+        <div class="nodes reveal" style="--d:.3s">
+          <div class="node"><b>worker-01</b><span>seguidor</span></div>
+          <div class="node leader"><b>worker-02</b><span>★ novo líder</span></div>
+          <div class="node dead"><b>worker-03</b><span>✕ caiu</span></div>
+        </div>
+        <p class="lead reveal" style="--d:.4s;font-size:36px">Reeleição medida na AWS: <b class="c-green">5 a 8 s</b>.</p>
+      </div>
+      <div class="reveal" style="--d:.35s">
+        <div class="kicker" style="margin-bottom:20px">Relógio de Lamport</div>
+        <div class="lamport">L = max(L, recebido) + 1</div>
+        <p class="lead" style="font-size:36px">Ordena eventos de nós diferentes sem relógio em comum. Se A causou B, o número de A é menor.</p>
+      </div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 11 · EXCLUSÃO MÚTUA ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who nattan"><i></i>NATTAN</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">Dois pedidos, um hotel, <em style="color:var(--green)">uma só passa</em></h2>
+    <div class="lockrow reveal" style="--d:.12s">
+      <div class="req">pedido 1<br>pedido 2</div>
+      <div class="lockbox"><b>Lock no Redis</b><span>por hotel_key</span></div>
+      <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="res ok">200 · processa</div>
+        <div class="res no">409 · ocupado</div>
+      </div>
+    </div>
+    <p class="lead reveal" style="--d:.25s;font-size:34px;margin-bottom:34px"><code>SET lock:hospedasync:‹hotel_key› ‹job_id› NX EX 15</code></p>
+    <div class="grid2">
+      <div class="card reveal" style="--d:.32s"><h3 class="c-blue">NX + EX</h3><p>Cria e define o prazo numa operação só. Sem brecha entre uma coisa e outra.</p></div>
+      <div class="card reveal" style="--d:.42s"><h3 class="c-green">Só o dono solta</h3><p>Liberação por script Lua. E o prazo de 15 s evita trava órfã se o gateway travar.</p></div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 12 · CAOS ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who nattan"><i></i>NATTAN</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal" style="margin-bottom:30px">Derrubamos de propósito. <em style="color:var(--green)">Medimos a volta.</em></h2>
+    <div style="display:grid;grid-template-columns:1fr 480px;gap:60px;align-items:start">
+      <table class="chaos reveal" style="--d:.12s">
+        <tr><td>1</td><td>Worker morto em plena varredura</td><td class="t">3 s</td></tr>
+        <tr><td>2</td><td>Líder morto</td><td class="t">1 s</td></tr>
+        <tr><td>3</td><td>RabbitMQ fora por 20 s</td><td class="t">50 s</td></tr>
+        <tr><td>4</td><td>Redis fora por 20 s</td><td class="t">76 s</td></tr>
+        <tr><td>5</td><td>Fonte de preço bloqueada</td><td class="t">42 s</td></tr>
+        <tr><td>6</td><td>Postgres fora por 15 s</td><td class="t"><span class="pass">PASS na repetição*</span></td></tr>
+      </table>
+      <div class="reveal" style="--d:.3s;text-align:center">
+        <div class="bigscore">6/6</div>
+        <div class="kicker c-green" style="margin-top:18px">PASS na AWS</div>
+        <p class="mute" style="font-size:27px;margin-top:30px;line-height:1.35">Nada se perdeu, nada duplicou. 168 testes automatizados verdes.</p>
+      </div>
+    </div>
+    <p class="foot reveal" style="--d:.45s;font-size:25px">* Na 1ª rodada o teste achou um defeito real (500 com o banco fora). Corrigimos e repetimos.</p>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 13 · SEGURANÇA ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who nattan"><i></i>NATTAN</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">Quem entra, quem pode, <em>quem é nó</em></h2>
+    <div class="grid2">
+      <div class="card reveal" style="--d:.10s"><h3 class="c-blue">Login com JWT</h3><p>Sem token: <code class="tok r">401</code>. Perfil <code>analyst</code> em rota de admin: <code class="tok r">403</code>.</p></div>
+      <div class="card reveal" style="--d:.20s"><h3 class="c-green">HMAC entre nós</h3><p>Chamada interna assinada, janela de 60 s. Nó falso é barrado: <code class="tok r">401</code>.</p></div>
+      <div class="card reveal" style="--d:.30s"><h3 class="c-amber">TLS no Nginx</h3><p>HTTP redireciona com <code class="tok g">301</code> e o HTTPS vai com HSTS. Única porta pública.</p></div>
+      <div class="card reveal" style="--d:.40s"><h3 style="color:#c9d1d9">Segredos fora do Git</h3><p>Senhas e chaves só no <code>.env</code> local. Nunca em arquivo versionado.</p></div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 14 · AWS ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who nattan"><i></i>NATTAN</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">No ar de verdade: <em>3 máquinas na AWS</em></h2>
+    <div class="grid3">
+      <div class="ec2 reveal" style="--d:.12s"><h3>hospeda-edge</h3><div class="role">porta de entrada</div>
+        <ul><li>nginx · TLS</li><li>api-gateway</li><li>rabbitmq</li><li>redis</li></ul></div>
+      <div class="ec2 reveal" style="--d:.22s"><h3>hospeda-workers-a</h3><div class="role">trabalho e dados</div>
+        <ul><li>worker-01</li><li>worker-02</li><li>postgres primário</li></ul></div>
+      <div class="ec2 reveal" style="--d:.32s"><h3>hospeda-workers-b</h3><div class="role">trabalho e réplica</div>
+        <ul><li>worker-03</li><li>postgres réplica</li></ul></div>
+    </div>
+    <div class="chips reveal" style="--d:.45s">
+      <span class="chip">3 × EC2 t3.small</span><span class="chip">us-east-1</span><span class="chip">só o edge é público</span><span class="chip">~US$ 0,06 por hora</span>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 15 · FELIPE: CONSISTÊNCIA ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who felipe"><i></i>FELIPE</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal" style="margin-bottom:34px">A réplica é rápida, mas <em style="color:var(--amber)">pode estar atrasada</em></h2>
+    <div style="display:grid;grid-template-columns:760px 1fr;gap:80px">
+      <div class="reveal" style="--d:.12s">
+        <div class="kicker" style="margin-bottom:22px">Leituras desatualizadas · de 50</div>
+        <div class="bars">
+          <div class="bar"><div class="v c-red">98%</div><div class="col" style="height:340px;background:var(--red)"></div></div>
+          <div class="bar"><div class="v c-green">0%</div><div class="col" style="height:6px;background:var(--green)"></div></div>
+        </div>
+        <div class="barlabels"><div>assíncrono<br>(padrão)</div><div>forte<br>(remote_apply)</div></div>
+      </div>
+      <div>
+        <div class="card reveal" style="--d:.25s;margin-bottom:28px"><h3 class="c-amber">O preço da garantia</h3><p>Escrita média: <b>0,80 ms</b> no assíncrono, <b>1,47 ms</b> no forte.</p></div>
+        <div class="card reveal" style="--d:.35s"><h3 class="c-blue">Como usamos</h3><p>O painel lê do primário (forte). Análises que aceitam atraso leem da réplica.</p></div>
+        <p class="mute reveal" style="--d:.45s;font-size:25px;margin-top:22px">Experimento com N=50, rodado em máquina de desenvolvimento.</p>
+      </div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 16 · LIMITES ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who felipe"><i></i>FELIPE</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">O que ainda <em style="color:var(--amber)">não é perfeito</em></h2>
+    <div class="grid2" style="gap:24px">
+      <div class="limit reveal" style="--d:.08s"><div><b>Pontos únicos</b><span>Redis, RabbitMQ e gateway: instância única</span></div></div>
+      <div class="limit reveal" style="--d:.14s"><div><b>Postgres sem failover</b><span>A promoção da réplica é manual</span></div></div>
+      <div class="limit reveal" style="--d:.20s"><div><b>Bully sem quórum</b><span>Numa partição de rede podem surgir 2 líderes</span></div></div>
+      <div class="limit reveal" style="--d:.26s"><div><b>Fila de erros sem consumidor</b><span>Jobs mortos ficam guardados, sem reprocesso</span></div></div>
+      <div class="limit reveal" style="--d:.32s"><div><b>Canal interno em HTTP</b><span>Assinado com HMAC, mas sem TLS entre nós</span></div></div>
+      <div class="limit reveal" style="--d:.38s"><div><b>Fonte de terceiro</b><span>A Xotelo não é oficial e não publica termos</span></div></div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 17 · DEMO ============ -->
+<section class="slide">
+  <div class="chrome"><span class="who nattan"><i></i>AO VIVO</span><span class="brand">HospedaSync</span></div>
+  <div class="body">
+    <h2 class="reveal">Agora, <em>ao vivo</em></h2>
+    <div class="grid2" style="gap:24px">
+      <div class="step c-blue reveal" style="--d:.08s"><div class="n">1</div><div><b style="color:var(--text)">Painel e nós vivos</b><span>Rafael · líder, saúde do cluster, registry</span></div></div>
+      <div class="step c-green reveal" style="--d:.14s"><div class="n">2</div><div><b style="color:var(--text)">Cotação ao vivo</b><span>Nattan · preço real por agência</span></div></div>
+      <div class="step c-green reveal" style="--d:.20s"><div class="n">3</div><div><b style="color:var(--text)">Varredura na fila</b><span>Nattan · 15 jobs nos 3 workers</span></div></div>
+      <div class="step c-red reveal" style="--d:.26s"><div class="n">4</div><div><b style="color:var(--text)">Derrubar o líder</b><span>Nattan · nova eleição em segundos</span></div></div>
+      <div class="step c-green reveal" style="--d:.32s"><div class="n">5</div><div><b style="color:var(--text)">Dois pedidos, um hotel</b><span>Nattan · um 200 e um 409</span></div></div>
+      <div class="step c-amber reveal" style="--d:.38s"><div class="n">6</div><div><b style="color:var(--text)">Histórico forte x eventual</b><span>Felipe · de onde veio cada leitura</span></div></div>
+    </div>
+  </div>
+  <div class="pg"></div>
+</section>
+
+<!-- ============ 18 · FECHAMENTO ============ -->
+<section class="slide">
+  <div class="body" style="top:0;bottom:0;display:flex;flex-direction:column;justify-content:center">
+    <div class="close-words">
+      <div class="reveal" style="--d:.05s">Dado real.</div>
+      <div class="reveal" style="--d:.2s">Falha de verdade.</div>
+      <div class="reveal" style="--d:.35s">Recuperação medida.</div>
+    </div>
+    <div class="people reveal" style="--d:.55s">
+      <span class="who rafael"><i></i>RAFAEL</span><span class="who nattan"><i></i>NATTAN</span><span class="who felipe"><i></i>FELIPE</span>
+    </div>
+    <p class="mute reveal" style="--d:.65s;font-size:30px;margin-top:34px">HospedaSync · Sistemas Distribuídos · obrigado</p>
+  </div>
+  <div class="pg"></div>
+</section>
+
+</main>
+</div>
+<div class="progress" id="progress"></div>
+<div class="edit-hint" id="editHint">modo edição · <button id="saveBtn">Salvar HTML</button> · Esc para sair</div>
+<script>
+/* =====================================================
+   CONTROLADOR: escala do palco, navegação, página, edição
+   Teclas: setas/espaço/PgUp/PgDn/Home/End, F tela cheia, E editar, Esc sai da edição
+   ===================================================== */
+class SlidePresentation {
+  constructor(){
+    this.slides=[...document.querySelectorAll('.slide')];
+    this.stage=document.getElementById('deckStage');
+    this.bar=document.getElementById('progress');
+    this.i=0; this.editing=false;
+    this.slides.forEach((s,k)=>{const p=s.querySelector('.pg'); if(p) p.textContent=String(k+1).padStart(2,'0')+' / '+String(this.slides.length).padStart(2,'0');});
+    this.scale(); addEventListener('resize',()=>this.scale());
+    addEventListener('keydown',e=>this.key(e));
+    let sx=null; addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});
+    addEventListener('touchend',e=>{if(sx===null||this.editing)return;const dx=e.changedTouches[0].clientX-sx; if(Math.abs(dx)>50)this.go(this.i+(dx<0?1:-1)); sx=null;});
+    let lock=false; addEventListener('wheel',e=>{if(lock||this.editing||Math.abs(e.deltaY)<20)return;lock=true;setTimeout(()=>lock=false,600);this.go(this.i+(e.deltaY>0?1:-1));},{passive:true});
+    document.getElementById('saveBtn').addEventListener('click',()=>this.save());
+    const h=parseInt(location.hash.slice(1)); this.go(isNaN(h)?0:h-1);
+  }
+  scale(){const f=Math.min(innerWidth/1920,innerHeight/1080);
+    this.stage.style.transform=`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`;}
+  go(n){this.i=Math.max(0,Math.min(n,this.slides.length-1));
+    this.slides.forEach((s,k)=>{s.classList.toggle('active',k===this.i);s.classList.toggle('visible',k===this.i);});
+    this.bar.style.width=((this.i+1)/this.slides.length*100)+'%'; history.replaceState(null,'','#'+(this.i+1));}
+  key(e){
+    if(this.editing){ if(e.key==='Escape'){this.toggleEdit();e.preventDefault();} return; }
+    if(e.key==='e'||e.key==='E'){this.toggleEdit();e.preventDefault();return;}
+    if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){this.go(this.i+1);e.preventDefault();}
+    else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){this.go(this.i-1);e.preventDefault();}
+    else if(e.key==='Home')this.go(0); else if(e.key==='End')this.go(this.slides.length-1);
+    else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+  }
+  toggleEdit(){this.editing=!this.editing; document.body.classList.toggle('editing',this.editing);
+    document.designMode=this.editing?'on':'off';}
+  save(){document.designMode='off'; const html='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+    a.download='hospedasync-slides.html'; a.click(); document.designMode='on';}
+}
+new SlidePresentation();
+</script>
+</body>
+</html>

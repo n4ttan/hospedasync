@@ -1,0 +1,123 @@
+MODELO ENTIDADE-RELACIONAMENTO (MER) -  HOSPEDASYNC
+
+
+1. TABELA: JOB_HISTORY
+
+Descrição: Armazena o histórico de processamento das tarefas de cotação de hospedagens, incluindo informações sobre o hotel,
+valores, Worker responsável e tempo de execução.
+
++----------------------+----------------+----------+----------------+
+| CAMPO                | TIPO           | CHAVE    | OBRIGATÓRIO    |
++----------------------+----------------+----------+----------------+
+| job_id               | VARCHAR        | PK       | SIM            |
+| hotel_name           | VARCHAR        | -        | SIM            |
+| daily_rate           | FLOAT          | -        | SIM            |
+| processed_by         | VARCHAR        | -        | SIM            |
+| processing_time_ms   | FLOAT          | -        | SIM            |
+| checkin_date         | VARCHAR        | -        | SIM            |
+| checkout_date        | VARCHAR        | -        | SIM            |
+| created_at           | DATETIME       | -        | NÃO*           |
++----------------------+----------------+----------+----------------+
+
+*O campo created_at possui valor padrão datetime.datetime.utcnow.
+
+2. DICIONÁRIO DE DADOS
+
++----------------------+---------------------------------------------+
+| CAMPO                | DESCRIÇÃO                                   |
++----------------------+---------------------------------------------+
+| job_id               | Identificador único da tarefa.              |
+| hotel_name           | Nome do hotel ou estabelecimento.           |
+| daily_rate           | Valor da diária da hospedagem.              |
+| processed_by         | Identificação do Worker responsável.        |
+| processing_time_ms   | Tempo de processamento em milissegundos.    |
+| checkin_date         | Data de entrada da hospedagem.               |
+| checkout_date        | Data de saída da hospedagem.                 |
+| created_at           | Data e horário de criação do registro.       |
++----------------------+---------------------------------------------+
+
+3. CHAVES PRIMÁRIAS E ESTRANGEIRAS
+
+CHAVE PRIMÁRIA (PK):
+- job_id: Identifica exclusivamente cada registro da tabela JOB_HISTORY.
+
+CHAVES ESTRANGEIRAS (FK):
+- Não existem chaves estrangeiras declaradas na estrutura atual.
+
+4. RELACIONAMENTOS
+
+A estrutura atual do banco de dados PostgreSQL possui apenas uma tabela declarada: JOB_HISTORY.
+
+Portanto, não existem relacionamentos entre entidades no modelo relacional implementado.
+
+5. CARDINALIDADES
+
++----------------------+----------------------+----------------+
+| ENTIDADE A           | ENTIDADE B           | CARDINALIDADE  |
++----------------------+----------------------+----------------+
+| Não existe           | Não existe           | Não aplicável  |
++----------------------+----------------------+----------------+
+
+Não foram identificados relacionamentos 1:1, 1:N ou N:N.
+
+6. REPRESENTAÇÃO DO MER
+
++------------------------------------------+
+|               JOB_HISTORY                |
++------------------------------------------+
+| PK | job_id                              |
+|    | hotel_name                          |
+|    | daily_rate                          |
+|    | processed_by                        |
+|    | processing_time_ms                  |
+|    | checkin_date                        |
+|    | checkout_date                       |
+|    | created_at                          |
++------------------------------------------+
+
+7. ESTRUTURAS COMPLEMENTARES NO REDIS
+
+Além do PostgreSQL, o HospedaSync utiliza o Redis para armazenar informações temporárias e auxiliar na coordenação dos serviços.
+
++--------------------------+----------------------------------+
+| ESTRUTURA                | FINALIDADE                       |
++--------------------------+----------------------------------+
+| user:{username}          | Armazenamento de usuários.       |
+| lock:{...}               | Controle de locks distribuídos.  |
+| worker:heartbeat:*       | Consulta de status dos Workers.  |
++--------------------------+----------------------------------+
+
+Os dados de usuários incluem username, full_name, password_hash e role.
+
+IMPORTANTE: As estruturas do Redis não são tabelas relacionais do PostgreSQL e, por isso, não fazem parte do MER relacional atual.
+
+8. RESUMO GERAL DO BANCO DE DADOS
+
++--------------------------------+----------------------+
+| CARACTERÍSTICA                 | QUANTIDADE/SITUAÇÃO  |
++--------------------------------+----------------------+
+| Tabelas PostgreSQL             | 1                    |
+| Entidades relacionais          | 1                    |
+| Chaves primárias               | 1                    |
+| Chaves estrangeiras            | 0                    |
+| Relacionamentos                | 0                    |
+| Cardinalidades                 | Não aplicável        |
+| Banco relacional               | PostgreSQL           |
+| ORM                            | SQLAlchemy           |
+| Armazenamento complementar     | Redis                |
++--------------------------------+----------------------+
+
+9. CONCLUSÃO
+
+O modelo de dados atual do HospedaSync apresenta uma estrutura relacional simples, composta pela tabela JOB_HISTORY, responsável 
+pelo armazenamento do histórico de processamento das tarefas de cotação de hospedagens.
+
+O sistema utiliza o Redis como estrutura complementar para armazenar informações de usuários, controlar locks distribuídos e 
+apoiar o monitoramento dos Workers.
+
+Como existe apenas uma tabela relacional declarada no código-fonte, não há relacionamentos ou cardinalidades implementados no 
+PostgreSQL atualmente.
+
+Futuramente, o banco poderá ser ampliado com novas entidades, como USUARIO, HOSPEDAGEM, COTACAO, JOB e WORKER, permitindo uma 
+estrutura relacional mais completa.
+
