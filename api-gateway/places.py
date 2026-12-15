@@ -26,6 +26,15 @@ from resilience import CircuitBreaker, CircuitOpenError
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
 NOMINATIM_URL = os.getenv("NOMINATIM_URL", "https://nominatim.openstreetmap.org/search")
 OVERPASS_URL = os.getenv("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
+OVERPASS_FALLBACK_URLS = tuple(
+    url.strip()
+    for url in os.getenv(
+        "OVERPASS_FALLBACK_URLS",
+        "https://overpass.kumi.systems/api/interpreter,"
+        "https://overpass.nchc.org.tw/api/interpreter",
+    ).split(",")
+    if url.strip()
+)
 GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_API_KEY", "").strip()
 GOOGLE_PLACES_SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 GOOGLE_PLACES_PHOTO_URL = "https://places.googleapis.com/v1"
@@ -60,7 +69,6 @@ CATEGORY_LABELS = {
     "cabin": "Chalés e cabanas",
     "camping": "Campings",
 }
-
 
 def provider_status():
     return [geocoder.snapshot(), overpass.snapshot()]
@@ -139,10 +147,17 @@ async def locate_city(region):
 
 
 async def query_elements(query):
-    payload = await fetch_json(OVERPASS_URL, query=query)
-    if not isinstance(payload, dict) or payload.get("remark") or not isinstance(payload.get("elements"), list):
-        raise ValueError("Resposta incompleta do Overpass")
-    return payload["elements"]
+    urls = tuple(dict.fromkeys((OVERPASS_URL, *OVERPASS_FALLBACK_URLS)))
+    last_error = None
+    for url in urls:
+        try:
+            payload = await fetch_json(url, query=query)
+            if not isinstance(payload, dict) or payload.get("remark") or not isinstance(payload.get("elements"), list):
+                raise ValueError("Resposta incompleta do Overpass")
+            return payload["elements"]
+        except (httpx.HTTPError, TimeoutError, ValueError) as exc:
+            last_error = exc
+    raise last_error or ProviderUnavailable("Todos os provedores Overpass estão indisponíveis")
 
 
 def parse_coordinate_query(query):
@@ -421,6 +436,23 @@ def match_xotelo_hotel(name, lat, lon, hotels):
     }
 
 
+def catalog_hotel_category(hotel):
+    kind = _normalize_name(hotel.accommodation_type)
+    if "hostel" in kind:
+        return "hostel"
+    if "resort" in kind:
+        return "resort"
+    if "apartment" in kind or "vacation rental" in kind:
+        return "apartment"
+    if "guest house" in kind or "bed breakfast" in kind or "pousada" in kind:
+        return "guest_house"
+    if "camp" in kind:
+        return "camping"
+    if "cabin" in kind or "chalet" in kind:
+        return "cabin"
+    return "hotel"
+
+
 async def discover_hotels_nearby(lat, lon, radius_m, categories):
     tourism_values = sorted({
         tag for category in categories for tag in CATEGORY_TAGS[category]
@@ -457,21 +489,24 @@ async def search_hotels_within(
         tuple(sorted(selected_categories)),
     )
     try:
-        elements, timestamp, stale = await cached(
-            cache_key,
-            lambda: discover_hotels_nearby(lat, lon, radius_m, selected_categories),
-        )
-    except ProviderUnavailable as exc:
-        raise HTTPException(503, "Busca OpenStreetMap indisponível.",
-                            headers={"Retry-After": "30"}) from exc
-    try:
         catalog = db.query(Hotel).filter(
             Hotel.latitude.isnot(None), Hotel.longitude.isnot(None)
         ).all()
     except SQLAlchemyError as exc:
         raise HTTPException(503, "Catálogo de correspondência de tarifas indisponível.") from exc
 
+    try:
+        elements, timestamp, stale = await cached(
+            cache_key,
+            lambda: discover_hotels_nearby(lat, lon, radius_m, selected_categories),
+        )
+        osm_available = True
+    except ProviderUnavailable:
+        elements, timestamp, stale = [], None, False
+        osm_available = False
+
     results = {}
+    linked_catalog_keys = set()
     allowed_tags = {
         tag: category
         for category in selected_categories
@@ -519,7 +554,60 @@ async def search_hotels_within(
         result.update(match)
         if not match:
             result["price_status"] = "no_xotelo_match"
+        else:
+            linked_catalog_keys.add(match["hotel_key"])
         results[osm_id] = result
+
+    catalog_matches = []
+    for hotel in catalog:
+        point = coordinates({"lat": hotel.latitude, "lon": hotel.longitude})
+        if point is None:
+            continue
+        category = catalog_hotel_category(hotel)
+        if category not in selected_categories:
+            continue
+        distance = distance_m(lat, lon, *point)
+        if distance > radius_m:
+            continue
+        catalog_matches.append((hotel, point, category, distance))
+
+    if not osm_available and not catalog_matches:
+        raise HTTPException(
+            503,
+            "Busca OpenStreetMap indisponível e nenhum hotel cadastrado foi encontrado neste raio.",
+            headers={"Retry-After": "30"},
+        )
+
+    for hotel, point, category, distance in catalog_matches:
+        if hotel.hotel_key in linked_catalog_keys:
+            continue
+        osm_id = f"xotelo/{hotel.hotel_key}"
+        results[osm_id] = {
+            "id": osm_id,
+            "name": hotel.name,
+            "category": category,
+            "category_label": CATEGORY_LABELS[category],
+            "tourism_type": None,
+            "address": None,
+            "lat": point[0],
+            "lon": point[1],
+            "distance_m": round(distance, 2),
+            "distance_km": round(distance / 1000, 2),
+            "website_url": None,
+            "source": "Xotelo catalog",
+            "osm_url": None,
+            "listing_status": "registered_catalog",
+            "price_status": "not_queried",
+            "availability_status": "not_confirmed",
+            "price_available": False,
+            "availability_confirmed": False,
+            "hotel_key": hotel.hotel_key,
+            "tripadvisor_url": hotel.tripadvisor_url,
+            "rating": hotel.rating,
+            "review_count": hotel.review_count,
+            "rating_source": "Tripadvisor",
+        }
+        linked_catalog_keys.add(hotel.hotel_key)
 
     hotels = sorted(results.values(), key=lambda item: (
         item["distance_km"], (item["name"] or "").casefold(), item["id"]
@@ -528,8 +616,10 @@ async def search_hotels_within(
         "center": {"lat": lat, "lon": lon},
         "radius_km": radius_km,
         "count": len(hotels),
+        "catalog_count": len(linked_catalog_keys),
         "hotels": hotels,
-        "source": "OpenStreetMap",
+        "source": "OpenStreetMap" if osm_available else "Xotelo catalog",
+        "osm_available": osm_available,
         "google_photos_enabled": bool(GOOGLE_PLACES_API_KEY),
         "stale": stale,
         "cached_at": timestamp,

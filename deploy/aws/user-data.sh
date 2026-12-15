@@ -14,7 +14,7 @@ usermod -aG docker ec2-user
 COMPOSE_VERSION="${COMPOSE_VERSION:-v2.29.7}"
 ARCH="$(uname -m)"   # x86_64 (t3) ou aarch64
 mkdir -p /usr/local/lib/docker/cli-plugins
-curl -fsSL "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-${ARCH}" \
+curl --disable -fsSL "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-${ARCH}" \
   -o /usr/local/lib/docker/cli-plugins/docker-compose
 chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 

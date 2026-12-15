@@ -12,6 +12,25 @@
     .slide-fade {
       transition: opacity 0.8s ease-in-out, transform 6s ease-out;
     }
+    *, *::before, *::after { box-sizing: border-box; }
+    :where(.flex, .grid) > * { min-width: 0; }
+    :where(main, section, form, footer) { min-width: 0; max-width: 100%; }
+    :where(p, h1, h2, h3, label, button, span) {
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
+    :where(input, select, textarea, button) { min-width: 0; max-width: 100%; }
+    @media (max-width: 420px) {
+      #form-login > div.flex.items-center.justify-between {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        row-gap: .75rem;
+      }
+      #form-login > div.flex.items-center.justify-between > * {
+        min-width: 0;
+        max-width: 100%;
+      }
+    }
   </style>
   <script>
     localStorage.removeItem('hospedasync_registered_users');

@@ -11,6 +11,30 @@
 # Requer: aws cli v2 autenticado (perfil/variaveis AWS_*), curl.
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+POLICY_SCRIPT="$SCRIPT_DIR/../../scripts/security_group_policy.py"
+: "${SG_EDGE_NAME:=hospeda-edge-sg}"
+: "${SG_WORKERS_NAME:=hospeda-workers-sg}"
+
+usage() {
+  echo "Uso: $0 [--validate-security-groups [--snapshot arquivo.json --admin-cidr IPv4/32]]" >&2
+  echo "     MY_IP=IPv4/32 DRY_RUN=1 $0" >&2
+}
+
+if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+  usage
+  exit 0
+fi
+if [ "${1:-}" = "--validate-security-groups" ]; then
+  shift
+  if [ "$#" -eq 0 ]; then set -- --template; fi
+  exec python3 "$POLICY_SCRIPT" "$@" --edge-name "$SG_EDGE_NAME" --workers-name "$SG_WORKERS_NAME"
+fi
+if [ "$#" -ne 0 ]; then
+  usage
+  exit 2
+fi
+
 # ---- Parametros (sobrescreva por variavel de ambiente) ----------------------
 : "${AWS_REGION:=us-east-1}"
 : "${KEY_NAME:=hospeda-key}"
@@ -20,16 +44,14 @@ set -euo pipefail
 : "${WB_TYPE:=t3.small}"         # worker + replica (t3.micro pode faltar memoria)
 : "${VOLUME_GB:=16}"             # EBS gp3 por instancia
 : "${AMI_PARAM:=/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64}"
-: "${SG_EDGE_NAME:=hospeda-edge-sg}"
-: "${SG_WORKERS_NAME:=hospeda-workers-sg}"
 : "${DRY_RUN:=0}"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 USER_DATA="${USER_DATA:-$SCRIPT_DIR/user-data.sh}"
 
 if [ -z "${MY_IP:-}" ]; then
   # SSH so do seu IP. Em DRY_RUN nao consulta a internet.
-  if [ "$DRY_RUN" = 1 ]; then MY_IP="<SEU_IP>/32"; else MY_IP="$(curl -fsS https://checkip.amazonaws.com)/32"; fi
+  if [ "$DRY_RUN" = 1 ]; then MY_IP="203.0.113.7/32"; else MY_IP="$(curl --disable --fail --show-error --silent https://checkip.amazonaws.com)/32"; fi
 fi
+python3 "$POLICY_SCRIPT" --template --admin-cidr "$MY_IP" --edge-name "$SG_EDGE_NAME" --workers-name "$SG_WORKERS_NAME"
 export AWS_DEFAULT_REGION="$AWS_REGION"
 
 # run: imprime o comando; em DRY_RUN nao executa e devolve um valor ficticio na captura
@@ -47,35 +69,38 @@ VPC_ID=$(run ec2 describe-vpcs --filters Name=isDefault,Values=true --query 'Vpc
 SUBNET_ID=$(run ec2 describe-subnets --filters Name=vpc-id,Values="$VPC_ID" Name=default-for-az,Values=true \
   --query 'Subnets[0].SubnetId' --output text)
 
-# ---- Par de chaves (a chave privada so aparece uma vez; fica em KEY_FILE) ---
-if [ "$DRY_RUN" = 1 ]; then
-  echo "+ aws ec2 create-key-pair --key-name $KEY_NAME --query KeyMaterial --output text > $KEY_FILE && chmod 400 $KEY_FILE" >&2
-elif aws ec2 describe-key-pairs --key-names "$KEY_NAME" >/dev/null 2>&1; then
-  echo "Par de chaves $KEY_NAME ja existe em $AWS_REGION: reutilizando (arquivo local: $KEY_FILE)" >&2
-  [ -f "$KEY_FILE" ] || { echo "ERRO: $KEY_FILE nao existe; copie a chave privada para la" >&2; exit 1; }
-else
-  mkdir -p "$(dirname "$KEY_FILE")"
-  aws ec2 create-key-pair --key-name "$KEY_NAME" --query KeyMaterial --output text > "$KEY_FILE"
-  chmod 400 "$KEY_FILE"
+# ---- Auditoria de Security Groups (antes de qualquer alteracao) -------------
+if [ "$DRY_RUN" != 1 ]; then
+  echo "Auditoria de ingresso dos grupos existentes (somente leitura)..." >&2
+  python3 "$POLICY_SCRIPT" --preflight --vpc-id "$VPC_ID" --admin-cidr "$MY_IP" \
+    --edge-name "$SG_EDGE_NAME" --workers-name "$SG_WORKERS_NAME" \
+    --allow-missing-groups --allow-missing-rules
 fi
 
-# ---- Security Groups ---------------------------------------------------------
-# Idempotente: reutiliza o grupo se ja existir (permite repetir o script apos uma falha de rede)
+# Idempotente: so reutiliza grupos cuja ingress foi auditada sem regras extras.
 ensure_sg() {  # ensure_sg <nome> <descricao>
   local id
   if [ "$DRY_RUN" != 1 ]; then
-    id=$(aws ec2 describe-security-groups --filters Name=group-name,Values="$1" Name=vpc-id,Values="$VPC_ID" \
-      --query 'SecurityGroups[0].GroupId' --output text 2>/dev/null || true)
+    if ! id=$(aws ec2 describe-security-groups --filters Name=group-name,Values="$1" Name=vpc-id,Values="$VPC_ID" \
+      --query 'SecurityGroups[0].GroupId' --output text 2>/dev/null); then
+      echo "ERRO: não foi possível consultar Security Group '$1'; nenhum grupo será criado ou reutilizado." >&2
+      return 2
+    fi
     if [ -n "$id" ] && [ "$id" != "None" ]; then echo "$id"; return 0; fi
   fi
   run ec2 create-security-group --group-name "$1" --description "$2" --vpc-id "$VPC_ID" --query GroupId --output text
 }
-# Regra ja existente nao e erro
+
 allow() {
   local out
   if [ "$DRY_RUN" = 1 ]; then run ec2 authorize-security-group-ingress "$@" >/dev/null; return 0; fi
   echo "+ aws ec2 authorize-security-group-ingress $*" >&2
-  out=$(aws ec2 authorize-security-group-ingress "$@" 2>&1) || { echo "$out" | grep -q 'InvalidPermission.Duplicate' || { echo "$out" >&2; return 1; }; }
+  if ! out=$(aws ec2 authorize-security-group-ingress "$@" 2>&1); then
+    case "$out" in
+      *InvalidPermission.Duplicate*) return 0 ;;
+      *) echo "ERRO: não foi possível aplicar uma regra de ingresso; resposta do provedor omitida." >&2; return 1 ;;
+    esac
+  fi
 }
 SG_EDGE=$(ensure_sg "$SG_EDGE_NAME" "HospedaSync edge")
 SG_WORKERS=$(ensure_sg "$SG_WORKERS_NAME" "HospedaSync workers e bancos")
@@ -96,6 +121,24 @@ for src in "$SG_EDGE" "$SG_WORKERS"; do
   allow --group-id "$SG_WORKERS" --protocol tcp --port 5432      --source-group "$src" >/dev/null
 done
 # 15672 (painel RabbitMQ) NAO e aberto: acesse por tunel SSH (ssh -L 15672:localhost:15672 ...)
+
+if [ "$DRY_RUN" != 1 ]; then
+  echo "Verificação final das regras de ingresso..." >&2
+  python3 "$POLICY_SCRIPT" --preflight --vpc-id "$VPC_ID" --admin-cidr "$MY_IP" \
+    --edge-name "$SG_EDGE_NAME" --workers-name "$SG_WORKERS_NAME"
+fi
+
+# ---- Par de chaves (a chave privada so aparece uma vez; fica em KEY_FILE) ---
+if [ "$DRY_RUN" = 1 ]; then
+  echo "+ aws ec2 create-key-pair --key-name $KEY_NAME --query KeyMaterial --output text > $KEY_FILE && chmod 400 $KEY_FILE" >&2
+elif aws ec2 describe-key-pairs --key-names "$KEY_NAME" >/dev/null 2>&1; then
+  echo "Par de chaves $KEY_NAME ja existe em $AWS_REGION: reutilizando (arquivo local: $KEY_FILE)" >&2
+  [ -f "$KEY_FILE" ] || { echo "ERRO: $KEY_FILE nao existe; copie a chave privada para la" >&2; exit 1; }
+else
+  mkdir -p "$(dirname "$KEY_FILE")"
+  aws ec2 create-key-pair --key-name "$KEY_NAME" --query KeyMaterial --output text > "$KEY_FILE"
+  chmod 400 "$KEY_FILE"
+fi
 
 # ---- Instancias --------------------------------------------------------------
 # AMI: por padrao a mais recente do Amazon Linux 2023 via describe-images (nao exige permissao no SSM).

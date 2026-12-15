@@ -9,6 +9,9 @@ set -uo pipefail
 KEY="${KEY_FILE:-$HOME/.ssh/hospeda-key.pem}"
 SSHO=(-i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20 -o ServerAliveInterval=15)
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+GW="https://$EDGE"
+source "$ROOT/scripts/_tls.sh"
+_hs_prepare_tls "$GW" || exit $?
 
 host_of() {
   case "$1" in
@@ -49,8 +52,6 @@ done
 # cotacoes em cache fariam a varredura terminar instantaneamente (sem jobs em voo): zera o cache do experimento
 docker exec hospeda_redis_lock sh -c 'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning --scan --pattern "cache:rates:*" | xargs -r redis-cli -a "$REDIS_PASSWORD" --no-auth-warning del' >/dev/null 2>&1 && echo "cache de cotacoes zerado" || echo "aviso: nao consegui zerar o cache"
 
-mkdir -p "$HOME/.curl-insecure-aws" && echo insecure > "$HOME/.curl-insecure-aws/.curlrc"
-export CURL_HOME="$HOME/.curl-insecure-aws"
 export GATEWAY_URL="https://$EDGE" ADMIN_USER="${ADMIN_USER:-admin}" ADMIN_PASSWORD RABBITMQ_PASS
 export RABBITMQ_USER="${RABBITMQ_USER:-hospeda}" RABBITMQ_API="http://localhost:25672" WORKER_PORT_OFFSET=10000
 export EVIDENCE_FILE="${EVIDENCE_FILE:-$ROOT/docs/relatorio/evidencias/chaos_aws_$(date +%F).md}"

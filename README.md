@@ -1,6 +1,6 @@
 # HospedaSync
 
-Plataforma de descoberta geográfica mundial de acomodações e monitoramento de tarifas. A busca de lugares usa OpenStreetMap; cotações Xotelo continuam limitadas ao catálogo de hotéis correspondidos e são coletadas pelos workers coordenados. O histórico fica em PostgreSQL com réplica e o painel é autenticado.
+Plataforma de descoberta geográfica mundial de acomodações e monitoramento de tarifas. A busca de lugares usa OpenStreetMap; cotações reais da Xotelo continuam limitadas ao catálogo de hotéis correspondidos no Rio e são coletadas pelos workers coordenados. O histórico fica em PostgreSQL com réplica e o painel é autenticado.
 
 Trabalho da disciplina de Sistemas Distribuídos. Documentação de apoio:
 
@@ -10,7 +10,7 @@ Trabalho da disciplina de Sistemas Distribuídos. Documentação de apoio:
 | `docs/relatorio/matriz-requisitos.md` | Cada requisito do enunciado, o código que o atende, como comprovar e o status (com as lacunas) |
 | `docs/relatorio/roteiro-apresentacao.md` | Roteiro da defesa oral e perguntas prováveis |
 | `docs/notas/` | Decisões e evidências por tema (coordenação, mensageria, replicação, falhas, fonte de dados) |
-| `docs/seguranca/` | Matriz de autorização, modelo de ameaças e TLS |
+| `docs/seguranca/` | [Auditoria local de Security Groups](docs/seguranca/auditoria-security-groups.md), [checklist AWS manual](docs/seguranca/checklist-aws-manual.md), [rotação de credenciais](docs/seguranca/rotacao-credenciais.md), [validação TLS](docs/seguranca/validacao-tls.md), matriz de autorização e modelo de ameaças |
 | `docs/felipe/` | Experimento de consistência e resultados |
 
 ---
@@ -28,7 +28,9 @@ O sistema segue o estilo de **microsserviços com API Gateway e pool de workers*
 
 ### Fonte de dados real
 
-As cotações vêm da API **Xotelo** (`https://data.xotelo.com/api`), com base nos dados do TripAdvisor. O catálogo atual de hotéis correspondidos fica em `api-gateway/data/hotels_rio.json` e é carregado no banco na primeira subida (`api-gateway/hotels.py`); cada registro tem um `hotel_key`. A busca mundial usa Nominatim para geocodificação e Overpass para acomodações etiquetadas no OpenStreetMap. As fotos dos resultados geográficos vêm somente do Google Places, quando há uma correspondência única e próxima; sem uma fonte verificável, a interface informa que a fotografia está indisponível. Não se fabricam fotos, avaliações, disponibilidade ou preços quando a fonte não os fornece.
+As cotações vêm da API **Xotelo** (`https://data.xotelo.com/api`), com base nos dados do TripAdvisor. O catálogo atual de hotéis correspondidos fica em `api-gateway/data/hotels_rio.json` e é carregado no banco na primeira subida (`api-gateway/hotels.py`); cada registro tem um `hotel_key`. A busca usa Nominatim para geocodificação e combina acomodações do OpenStreetMap com hotéis cadastrados no catálogo Xotelo que estejam dentro do raio escolhido. Se o Overpass estiver indisponível, os hotéis cadastrados no raio continuam sendo exibidos. Os resultados têm links de busca por nome e coordenadas no Google Maps; abrir esses links não exige chave de API. As fotos dos resultados geográficos vêm somente do Google Places, quando há uma correspondência única e próxima; sem uma fonte verificável, a interface informa que a fotografia está indisponível. Não se fabricam fotos, avaliações, disponibilidade ou preços quando a fonte não os fornece.
+
+As tarifas retornadas pela Xotelo são preços observados por agência de reserva; elas não confirmam disponibilidade nem total final. O catálogo de hotéis de referência é mantido em `api-gateway/data/hotels_rio.json`, e cada registro usa o `hotel_key` do TripAdvisor.
 
 **Limitações importantes:** os dados do OpenStreetMap são comunitários e a cobertura varia por local e categoria; os serviços públicos Nominatim/Overpass têm limites e podem ficar indisponíveis. O vínculo com Xotelo só é exposto quando nome e coordenadas correspondem estritamente ao catálogo existente (até 300 m); esse catálogo cobre principalmente o Rio. A consulta síncrona `/jobs/dispatch` permanece restrita a analistas/administradores. Não há integração autorizada de tarifa com Expedia, Decolar ou Hoteis.com nesta busca. A integração atual também não envia quantidade de hóspedes/quartos ao Xotelo; confirme condições e disponibilidade no fornecedor antes de reservar.
 
@@ -36,7 +38,7 @@ Se a Xotelo ou todos os workers ficarem indisponíveis, o gateway devolve a últ
 
 ### Busca geográfica mundial
 
-O painel permite pesquisar localidades globais ou coordenadas, selecionar o centro no mapa Leaflet, ajustar o raio de 1 a 100 km e filtrar categorias. O gateway calcula a distância Haversine e devolve todos os elementos elegíveis retornados pelo Overpass, sem truncamento local; limites e falhas do provedor ainda podem impedir uma consulta. Lista e marcadores são sincronizados, e centro, raio, datas e categorias atualizam a busca. Há ordenação por preço real, distância, avaliação e avaliação/preço (quando ambos existem). A localização do dispositivo é uma ação separada, mediante permissão explícita.
+O painel permite pesquisar localidades globais ou coordenadas, selecionar o centro no mapa Leaflet, ajustar o raio de 1 a 100 km e filtrar categorias. O gateway calcula a distância Haversine, combina os resultados do Overpass aos registros Xotelo próximos e evita duplicar registros quando uma correspondência é verificada. Quando o Overpass falha, os registros cadastrados dentro do raio continuam disponíveis; se não houver nenhum, a API informa indisponibilidade em vez de declarar zero resultados. Lista e marcadores são sincronizados e cada hotel pode ser aberto no Google Maps usando seu nome e coordenadas. Há ordenação por preço real, distância, avaliação e avaliação/preço (quando ambos existem). A localização do dispositivo é uma ação separada, mediante permissão explícita.
 
 Cada resultado separa identificação geográfica, retorno de tarifas Xotelo e disponibilidade: uma listagem OSM não confirma preço nem reserva. A API Xotelo atual não confirma disponibilidade nem total final e não recebe número de hóspedes/quartos; estes dados são apresentados como não confirmados, nunca estimados.
 
@@ -98,7 +100,7 @@ docker compose ps                    # aguarde todos "healthy" (cerca de 30 s)
 
 Acesso:
 
-* **https://localhost** (porta 443): painel e API pelo Nginx. O certificado é assinado pela CA local do projeto: importe `deploy/tls/material/ca.pem` no navegador (guia em `docs/seguranca/tls-ca-local.md`) ou aceite o aviso; `curl --cacert deploy/tls/material/ca.pem` valida sem `-k`. `http://localhost` redireciona para HTTPS.
+* **https://localhost** (porta 443): painel e API pelo Nginx. O certificado é assinado pela CA local do projeto: importe `deploy/tls/material/ca.pem` no navegador (guia em `docs/seguranca/tls-ca-local.md`). Para chamadas dos scripts, configure `TLS_CA_FILE=deploy/tls/material/ca.pem`; clientes devem validar o certificado e o hostname. `http://localhost` redireciona para HTTPS.
 * **http://localhost:8000**: gateway direto, publicado **somente em loopback** (`127.0.0.1`), para scripts e diagnóstico. Os workers (8001 a 8003), Postgres (5432, 5433), Redis (6379) e RabbitMQ (5672, 15672) também só escutam em `127.0.0.1`.
 * **Login:** usuário e senha do `.env` (`ADMIN_USER`, padrão `admin`, e `ADMIN_PASSWORD`). Para ver a senha: `grep ADMIN_ .env`.
 
@@ -106,16 +108,17 @@ Obter um token para usar com `curl`:
 
 ```bash
 set -a; . ./.env; set +a
-TOKEN=$(curl -sk -X POST https://localhost/auth/login -H 'Content-Type: application/json' \
+export TLS_CA_FILE="$PWD/deploy/tls/material/ca.pem"
+TOKEN=$(curl --disable --fail --show-error --silent --cacert "$TLS_CA_FILE" -X POST https://localhost/auth/login -H 'Content-Type: application/json' \
   -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASSWORD\"}" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
-curl -sk https://localhost/health
-curl -sk -H "Authorization: Bearer $TOKEN" "https://localhost/hotels?q=copacabana&limit=3"
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" https://localhost/health
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" -H "Authorization: Bearer $TOKEN" "https://localhost/hotels?q=copacabana&limit=3"
 ```
 
 Cotação síncrona:
 
 ```bash
-curl -sk -X POST https://localhost/jobs/dispatch -H "Authorization: Bearer $TOKEN" \
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" -X POST https://localhost/jobs/dispatch -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"hotel_name":"Copacabana Palace","checkin_date":"2026-12-18","checkout_date":"2026-12-20"}'
 ```
@@ -123,9 +126,9 @@ curl -sk -X POST https://localhost/jobs/dispatch -H "Authorization: Bearer $TOKE
 Varredura assíncrona e progresso:
 
 ```bash
-curl -sk -X POST https://localhost/sweeps -H "Authorization: Bearer $TOKEN" \
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" -X POST https://localhost/sweeps -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"top_n":5,"date_offsets":[21,28]}'
-curl -sk -H "Authorization: Bearer $TOKEN" https://localhost/sweeps/<sweep_id>
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" -H "Authorization: Bearer $TOKEN" https://localhost/sweeps/<sweep_id>
 ```
 
 Para parar: `docker compose down` (mantém os volumes). `docker compose down -v` apaga os dados, inclusive a réplica.

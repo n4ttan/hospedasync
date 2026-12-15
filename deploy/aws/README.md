@@ -1,8 +1,6 @@
 # Implantação distribuída na AWS (3 instâncias EC2)
 
-> **Estado:** implantação executada e verificada na AWS em 09/11/2026 (3 EC2 `t3.small`, us-east-1): `/health`, 3 nós, consenso de líder,
-> portas internas fechadas, demo de coordenação e caos 6 de 6 (`docs/relatorio/evidencias/`). Ajustes aprendidos no uso: `provision.sh` é repetível
-> (reusa SGs, regras e par de chaves; imagem via `describe-images`, sem permissão no SSM). A rede instável do operador exige `AWS_MAX_ATTEMPTS`/retries.
+> **Histórico:** há registro de execução em 09/11/2026. Ele não comprova o estado atual nem a segurança da conta AWS. O template de provisionamento não foi executado nesta tarefa; faça as verificações de [checklist-aws-manual.md](../../docs/seguranca/checklist-aws-manual.md).
 
 ## Topologia
 
@@ -37,10 +35,16 @@ O painel do RabbitMQ (15672) fica só no loopback do edge (use túnel SSH). Arqu
 
 ## 2. Provisionar
 
-`provision.sh` é um **template não testado** (cobra da sua conta). Leia, depois rode primeiro em simulação:
+`provision.sh` é um template que pode criar recursos cobrados. O modo abaixo valida somente a política local e não chama AWS:
 
 ```bash
-export MY_IP="$(curl -s https://checkip.amazonaws.com)/32"   # seu IP para o SSH
+bash deploy/aws/provision.sh --validate-security-groups
+```
+
+O provisionamento normal consulta os grupos existentes antes de criar qualquer recurso; se a consulta falhar ou encontrar regra de ingresso adicional, interrompe e não remove regras. Para entender a diferença entre auditoria local e estado real, consulte [auditoria-security-groups.md](../../docs/seguranca/auditoria-security-groups.md). Leia o script e rode primeiro em simulação:
+
+```bash
+export MY_IP="$(curl --disable --fail --show-error --silent https://checkip.amazonaws.com)/32"   # seu IP para o SSH
 DRY_RUN=1 bash deploy/aws/provision.sh                        # só imprime
 bash deploy/aws/provision.sh                                  # cria de verdade
 ```
@@ -71,6 +75,15 @@ for h in <ip-edge> <ip-wa> <ip-wb>; do scp -i ~/.ssh/hospeda-key.pem .env.aws ec
 
 ## 4. Ordem de subida
 
+Antes de subir qualquer compose, gere os certificados uma única vez em uma estação administrativa confiável, depois de conhecer os IPs privados e o IP público do EDGE:
+
+```bash
+EDGE_IP=<ip-privado-edge> WA_IP=<ip-privado-workers-a> WB_IP=<ip-privado-workers-b> \
+  bash scripts/gen_tls.sh <ip-publico-edge> [dns-publico]
+```
+
+Mantenha `deploy/tls/material/ca-key.pem` somente nessa estação. Transfira por SSH/SCP autenticado `ca.pem` e os diretórios de serviço necessários: `edge` para EDGE; `worker-01`, `worker-02` e `postgres-db` para workers-a; `worker-03` e `postgres-replica` para workers-b. Crie previamente os diretórios de destino sob `deploy/tls/material/`. Não envie a chave da CA nem diretórios de outros hosts.
+
 Em cada máquina, dentro de `~/hospedasync` (valide antes com `config -q`):
 
 1. **workers-a** (Postgres primário primeiro):
@@ -80,30 +93,31 @@ Em cada máquina, dentro de `~/hospedasync` (valide antes com `config -q`):
    `docker compose -f deploy/aws/compose.workers-b.yml --env-file .env.aws up --build -d`
 3. **edge** (precisa do certificado antes):
    ```bash
-   bash scripts/gen_selfsigned_cert.sh <IP_PUBLICO_DO_EDGE>
    docker compose -f deploy/aws/compose.edge.yml --env-file .env.aws up --build -d
    ```
 
 ### Certificado
 
-- **Autoassinado** (demo): `scripts/gen_selfsigned_cert.sh <IP_PUBLICO>` cria `deploy/nginx/certs/{fullchain,privkey}.pem`
-  com o IP no SAN. O IP público **muda** se a instância for parada/iniciada (sem Elastic IP): regenere e rode
-  `docker compose -f deploy/aws/compose.edge.yml --env-file .env.aws restart nginx`. Clientes usam `curl -k`.
+- **CA de demonstração:** `scripts/gen_tls.sh` gera `deploy/tls/material/ca.pem` e certificados com SANs para os IPs privados e o IP/DNS público de EDGE. Execute em uma máquina administrativa confiável. Mantenha `ca-key.pem` somente offline; transfira a cada host apenas `ca.pem` e os diretórios de serviço necessários (`edge` para EDGE; `worker-01`, `worker-02` e `postgres-db` para workers-a; `worker-03` e `postgres-replica` para workers-b), por canal autenticado. Não versione nem inclua chaves privadas em imagens/pacotes.
+- O IP público **muda** se a instância for parada/iniciada sem Elastic IP: gere certificados com o novo SAN, distribua os certificados/CA necessários e reinicie os serviços de forma controlada. Configure `TLS_CA_FILE` no cliente para o arquivo público `deploy/tls/material/ca.pem`; use uma URL cujo IP/DNS corresponda ao SAN.
 - **Let's Encrypt**: precisa de domínio (ex.: DuckDNS) apontando ao edge; siga `docs/seguranca/tls-letsencrypt.md`
-  (os caminhos `deploy/nginx/certs` são os mesmos; reinicie o nginx do `compose.edge.yml` na renovação).
+  (o compose monta `deploy/tls/material/edge`; preserve `ca.pem`, usado para validar o upstream). Para os scripts,
+  `TLS_CA_FILE` deve apontar para o bundle público de CAs confiáveis do cliente.
 
 ## 5. Verificação pós-deploy
 
 Do seu computador (`E=<ip-publico-edge>`):
 
 ```bash
-curl -ksI https://$E/health | head -1                         # 200 via nginx/TLS
-curl -sI  http://$E/health | head -1                          # 301 para https
-curl -ks https://$E/health                                    # gateway: db, redis, rabbitmq ok
-TOKEN=$(curl -ks -X POST https://$E/auth/login -H 'Content-Type: application/json' \
+export TLS_CA_FILE="$PWD/deploy/tls/material/ca.pem"           # CA de demonstração distribuída ao cliente
+test -r "$TLS_CA_FILE" || { echo "TLS_CA_FILE ausente ou ilegível" >&2; exit 1; }
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" -I "https://$E/health" | head -1  # 200 via nginx/TLS
+curl --disable --fail --show-error -sI "http://$E/health" | head -1                         # 301 para https
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" "https://$E/health"               # gateway: db, redis, rabbitmq ok
+TOKEN=$(curl --disable --fail --show-error --silent --cacert "$TLS_CA_FILE" -X POST "https://$E/auth/login" -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"<ADMIN_PASSWORD>"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
-curl -ks -H "Authorization: Bearer $TOKEN" https://$E/registry/nodes            # count = 3
-curl -ks -H "Authorization: Bearer $TOKEN" https://$E/coordination/status       # consensus = true, 1 líder
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" -H "Authorization: Bearer $TOKEN" "https://$E/registry/nodes"       # count = 3
+curl --disable --fail --show-error --cacert "$TLS_CA_FILE" -H "Authorization: Bearer $TOKEN" "https://$E/coordination/status"  # consensus = true, 1 líder
 nc -zv -w3 $E 8000; nc -zv -w3 $E 5432; nc -zv -w3 $E 6379                      # devem FALHAR (portas internas fechadas)
 ```
 
@@ -119,17 +133,17 @@ Nas instâncias:
 ## 6. Demos e caos
 
 ```bash
-export GATEWAY_URL=https://<ip-edge> CURL_INSECURE=1 ADMIN_PASSWORD=<senha>
-bash scripts/demo_coordenacao.sh        # usa scripts/_auth.sh: CURL_INSECURE=1 vira curl -k
+export GATEWAY_URL=https://<ip-edge> TLS_CA_FILE=/caminho/para/certificado-confiavel.pem ADMIN_PASSWORD=<senha>
+bash scripts/demo_coordenacao.sh
 bash scripts/demo_fila_falha.sh
 ```
 
-`CURL_INSECURE=1` só afeta `scripts/_auth.sh` (sem a variável o comportamento não muda). `scripts/chaos_demo.sh`
-tem seu próprio `curl` e **não foi alterado**; para aceitar o certificado autoassinado, sem editar o script:
+`TLS_CA_FILE` é obrigatório para qualquer script que acesse o gateway por HTTPS. O valor deve ser um arquivo de CA
+confiável, legível e compatível com o hostname/IP da URL. `scripts/chaos_demo.sh` usa a mesma validação:
 
 ```bash
-mkdir -p ~/.curl-insecure && echo insecure > ~/.curl-insecure/.curlrc
-CURL_HOME=~/.curl-insecure GATEWAY_URL=https://<ip-edge> ADMIN_USER=admin ADMIN_PASSWORD=<senha> bash scripts/chaos_demo.sh 6
+GATEWAY_URL=https://<ip-edge> TLS_CA_FILE=/caminho/para/certificado-confiavel.pem \
+  ADMIN_USER=admin ADMIN_PASSWORD=<senha> bash scripts/chaos_demo.sh 6
 ```
 
 O `chaos_demo.sh` age com `docker stop/kill/exec hospeda_*` **no host local**; na AWS os containers estão em

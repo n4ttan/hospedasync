@@ -181,6 +181,7 @@ def test_geographic_search_filters_by_radius_and_category_without_fabrication(cl
     assert response.status_code == 200
     body = response.json()
     assert body["count"] == 1
+    assert body["catalog_count"] == 1
     assert body["hotels"][0]["name"] == "Hotel Real OSM"
     assert body["hotels"][0]["lat"] == -21.7875
     assert body["hotels"][0]["lon"] == -46.5612
@@ -201,6 +202,76 @@ def test_geographic_search_filters_by_radius_and_category_without_fabrication(cl
     assert empty.status_code == 200
     assert empty.json()["hotels"] == []
     assert empty.json()["count"] == 0
+
+
+def test_geographic_search_includes_registered_catalog_hotels_without_osm_match(client, monkeypatch):
+    db = client.app.state.test_sessions()
+    db.add(Hotel(
+        hotel_key="xotelo-catalog-1",
+        name="Hotel Cadastrado",
+        latitude=-21.7875,
+        longitude=-46.5612,
+        rating=8.1,
+        review_count=42,
+        tripadvisor_url="https://www.tripadvisor.com/Hotel_Review",
+        accommodation_type="Hotel",
+    ))
+    db.commit()
+    db.close()
+
+    async def empty_fetch(url, *, params=None, query=None):
+        return {"elements": []}
+
+    monkeypatch.setattr(places, "fetch_json", empty_fetch)
+    response = client.get("/api/hotels/within?lat=-21.787&lon=-46.561&radius_km=5&categories=hotel")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 1
+    assert body["catalog_count"] == 1
+    assert body["osm_available"] is True
+    assert body["hotels"][0]["id"] == "xotelo/xotelo-catalog-1"
+    assert body["hotels"][0]["name"] == "Hotel Cadastrado"
+    assert body["hotels"][0]["listing_status"] == "registered_catalog"
+    assert body["hotels"][0]["hotel_key"] == "xotelo-catalog-1"
+    assert body["hotels"][0]["tripadvisor_url"] == "https://www.tripadvisor.com/Hotel_Review"
+
+
+def test_geographic_search_uses_registered_catalog_when_overpass_is_unavailable(client, monkeypatch):
+    db = client.app.state.test_sessions()
+    db.add(Hotel(
+        hotel_key="xotelo-fallback-1",
+        name="Hotel Local",
+        latitude=-21.7875,
+        longitude=-46.5612,
+        accommodation_type="Hotel",
+    ))
+    db.commit()
+    db.close()
+
+    async def fail_fetch(url, *, params=None, query=None):
+        raise httpx.ConnectTimeout("Overpass indisponível")
+
+    monkeypatch.setattr(places, "fetch_json", fail_fetch)
+    response = client.get("/api/hotels/within?lat=-21.787&lon=-46.561&radius_km=5&categories=hotel")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 1
+    assert body["catalog_count"] == 1
+    assert body["osm_available"] is False
+    assert body["source"] == "Xotelo catalog"
+    assert body["hotels"][0]["name"] == "Hotel Local"
+
+
+def test_geographic_search_reports_provider_failure_when_catalog_has_no_nearby_hotels(client, monkeypatch):
+    async def fail_fetch(url, *, params=None, query=None):
+        raise httpx.ConnectTimeout("Overpass indisponível")
+
+    monkeypatch.setattr(places, "fetch_json", fail_fetch)
+    response = client.get("/api/hotels/within?lat=48.8566&lon=2.3522&radius_km=5&categories=hotel")
+
+    assert response.status_code == 503
 
 
 def test_geographic_search_does_not_truncate_provider_results(client, monkeypatch):

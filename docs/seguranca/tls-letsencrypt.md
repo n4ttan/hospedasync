@@ -1,7 +1,6 @@
 # TLS com Let's Encrypt na AWS (opcional)
 
-Sem dominio proprio o navegador recusa certificado autoassinado; para a demo use
-`scripts/gen_selfsigned_cert.sh <IP> [DNS]` e aceite o aviso. Para certificado valido:
+Não aceite avisos de certificado no navegador ou em clientes. Para demonstração com a CA do projeto, use `scripts/gen_tls.sh` e configure a confiança conforme [tls-ca-local.md](tls-ca-local.md). Para um domínio público, use Let's Encrypt:
 
 1. **Subdominio gratis**: crie uma conta em DuckDNS (ou No-IP), registre `meuapp.duckdns.org`
    apontando para o IP publico (Elastic IP) da EC2.
@@ -12,13 +11,13 @@ Sem dominio proprio o navegador recusa certificado autoassinado; para a demo use
    sudo apt install -y certbot
    sudo certbot certonly --standalone -d meuapp.duckdns.org -m voce@email.com --agree-tos -n
    ```
-4. **Copiar para o diretorio montado** (`deploy/nginx/certs`):
+4. **Instalar no diretório realmente montado pelo compose AWS** (`deploy/tls/material/edge`):
    ```bash
-   sudo cp /etc/letsencrypt/live/meuapp.duckdns.org/fullchain.pem deploy/nginx/certs/
-   sudo cp /etc/letsencrypt/live/meuapp.duckdns.org/privkey.pem   deploy/nginx/certs/
-   sudo chown $USER deploy/nginx/certs/*.pem
+   sudo install -m 644 /etc/letsencrypt/live/meuapp.duckdns.org/fullchain.pem deploy/tls/material/edge/cert.pem
+   sudo install -m 600 /etc/letsencrypt/live/meuapp.duckdns.org/privkey.pem deploy/tls/material/edge/key.pem
    ```
-5. Suba o compose; teste `curl -I https://meuapp.duckdns.org/health` e `curl -I http://...` (deve dar 301).
+   Preserve `deploy/tls/material/edge/ca.pem`: ele valida o certificado upstream do API Gateway e não deve ser substituído pela cadeia pública. Nunca copie `privkey.pem` aos clientes nem versione a chave privada.
+5. Suba/recarregue o compose; configure `TLS_CA_FILE` do cliente para o bundle público de CAs confiáveis do sistema (por exemplo `/etc/ssl/certs/ca-certificates.crt` em Debian/Ubuntu). Teste `curl --disable --fail --show-error --cacert "$TLS_CA_FILE" -I https://meuapp.duckdns.org/health` e `curl --disable -I http://meuapp.duckdns.org/health` (deve redirecionar para HTTPS).
 6. **Renovacao** (validade 90 dias): cron semanal
-   `certbot renew --deploy-hook "cp /etc/letsencrypt/live/meuapp.duckdns.org/*.pem /caminho/deploy/nginx/certs/ && docker compose restart nginx"`.
-   Se a porta 80 estiver ocupada pelo nginx, use `--webroot -w /var/www/certbot` (o nginx.conf ja serve `/.well-known/acme-challenge/`; monte esse diretorio no container).
+   atualize `cert.pem` e `key.pem` pelos caminhos acima, valide permissões/cadeia e faça reload controlado do Nginx. Não sobrescreva a CA privada/interna.
+   Se a porta 80 estiver ocupada pelo Nginx, use `--webroot -w /var/www/certbot` (o nginx.conf serve `/.well-known/acme-challenge/`; monte esse diretório no container).

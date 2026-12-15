@@ -25,7 +25,7 @@ EDGE_IP=<edge-priv> WA_IP=<wa-priv> WB_IP=<wb-priv> bash scripts/gen_tls.sh <PUB
 
 ### curl (sem instalar no sistema)
 ```bash
-curl --cacert deploy/tls/material/ca.pem https://localhost/health
+curl --disable --cacert deploy/tls/material/ca.pem https://localhost/health
 ```
 
 ### Ubuntu / Debian (sistema + `curl`)
